@@ -1,0 +1,6 @@
+{
+  "name": "MLS Agent Network",
+  "description": "UK residential lettings collaboration portal for non-exclusive property sharing and tenant introductions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
