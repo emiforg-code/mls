@@ -1,9 +1,18 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  User,
+} from 'firebase/auth';
+import { auth, googleProvider } from '../firebase';
 import {
   ActivityEvent,
   AdminAgentStatus,
   AdminListingStatus,
+  AgencyRegistrationInput,
   AgentId,
+  AgentPrivateProfile,
   AgentProfile,
   AgentSection,
   AppArea,
@@ -21,6 +30,26 @@ import {
   INITIAL_PROPERTIES,
   INITIAL_VIEWINGS,
 } from '../data/seedData';
+import {
+  clampAdvertisedRentPcm,
+  findDuplicateUnitListing,
+  getStatutoryDepositCapWeeks,
+  MAX_ADVERTISED_RENT_PCM,
+} from '../utils/tenancyLaws';
+import {
+  adminUpdateAgencyStatusInFirestore,
+  adminUpdateListingStatusInFirestore,
+  createListingInFirestore,
+  fetchAgentAccessibleListings,
+  fetchDirectoryAgencies,
+  fetchOwnAgencyPrivateProfile,
+  fetchOwnAgencyProfile,
+  fetchPublicVerifiedListings,
+  isAdminEmail,
+  registerAgencyInFirestore,
+  updateAgencyProfileInFirestore,
+  updateListingInFirestore,
+} from '../services/firestoreAgents';
 
 interface NetworkContextValue {
   appArea: AppArea;
@@ -31,18 +60,43 @@ interface NetworkContextValue {
   setActiveAgentId: (id: AgentId) => void;
   selectedPublicPropertyId: string | null;
   setSelectedPublicPropertyId: (id: string | null) => void;
+  selectedGuideId: string | null;
+  setSelectedGuideId: (id: string | null) => void;
+  openGuideArticle: (guideId?: string | null) => void;
+
+  // Firebase Auth & Real Agency State
+  authReady: boolean;
+  firebaseUser: User | null;
+  authLoading: boolean;
+  authError: string | null;
+  isAdminUser: boolean;
+  registeredAgency: AgentProfile | null;
+  registeredPrivateProfile: AgentPrivateProfile | null;
+  needsAgencyOnboarding: boolean;
+  signInWithGoogle: () => Promise<void>;
+  signOutAgent: () => Promise<void>;
+  registerAgency: (input: AgencyRegistrationInput) => Promise<{ ok: boolean; error?: string }>;
+  refreshCloudData: () => Promise<void>;
+
   agents: Record<AgentId, AgentProfile>;
   properties: PropertyListing[];
   introductions: TenantIntroduction[];
   viewings: ViewingAppointment[];
   activity: ActivityEvent[];
-  updateAgentProfile: (id: AgentId, updates: Partial<AgentProfile>) => void;
-  adminUpdateAgentStatus: (id: AgentId, status: AdminAgentStatus) => void;
-  adminUpdateListingStatus: (propertyId: string, status: AdminListingStatus) => void;
+  updateAgentProfile: (
+    id: AgentId,
+    updates: Partial<AgentProfile>,
+    privateUpdates?: Partial<AgentPrivateProfile>
+  ) => Promise<void>;
+  adminUpdateAgentStatus: (id: AgentId, status: AdminAgentStatus) => Promise<void>;
+  adminUpdateListingStatus: (
+    propertyId: string,
+    status: AdminListingStatus
+  ) => Promise<void>;
   addProperty: (
     listing: Omit<PropertyListing, 'id' | 'reference' | 'createdAt' | 'adminStatus'>
-  ) => PropertyListing;
-  updateProperty: (id: string, updates: Partial<PropertyListing>) => void;
+  ) => Promise<PropertyListing>;
+  updateProperty: (id: string, updates: Partial<PropertyListing>) => Promise<void>;
   updateSharingSettings: (
     id: string,
     scope: SharingScope,
@@ -50,7 +104,7 @@ interface NetworkContextValue {
     selectedPartners: AgentId[],
     splitListing: number,
     splitIntroducing: number
-  ) => void;
+  ) => Promise<void>;
   registerIntroduction: (input: {
     propertyId: string;
     introducingAgentId: AgentId;
@@ -97,16 +151,50 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
   const [selectedPublicPropertyId, setSelectedPublicPropertyId] = useState<
     string | null
   >(null);
+  const [selectedGuideId, setSelectedGuideId] = useState<string | null>(null);
 
-  const [agents, setAgents] =
+  const [authReady, setAuthReady] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [registeredAgency, setRegisteredAgency] = useState<AgentProfile | null>(null);
+  const [registeredPrivateProfile, setRegisteredPrivateProfile] =
+    useState<AgentPrivateProfile | null>(null);
+
+  const [demoAgents, setDemoAgents] =
     useState<Record<AgentId, AgentProfile>>(INITIAL_AGENTS);
-  const [properties, setProperties] =
+  const [cloudAgencies, setCloudAgencies] = useState<Record<string, AgentProfile>>({});
+
+  const [demoProperties, setDemoProperties] =
     useState<PropertyListing[]>(INITIAL_PROPERTIES);
+  const [cloudProperties, setCloudProperties] = useState<PropertyListing[]>([]);
+
   const [introductions, setIntroductions] =
     useState<TenantIntroduction[]>(INITIAL_INTRODUCTIONS);
   const [viewings, setViewings] =
     useState<ViewingAppointment[]>(INITIAL_VIEWINGS);
   const [activity, setActivity] = useState<ActivityEvent[]>(INITIAL_ACTIVITY);
+
+  const isAdminUser = Boolean(
+    firebaseUser?.emailVerified && isAdminEmail(firebaseUser.email)
+  );
+  const needsAgencyOnboarding = Boolean(firebaseUser && !registeredAgency);
+
+  const agents: Record<AgentId, AgentProfile> = {
+    ...demoAgents,
+    ...cloudAgencies,
+    ...(registeredAgency ? { [registeredAgency.id]: registeredAgency } : {}),
+  };
+
+  const properties: PropertyListing[] = [
+    ...cloudProperties,
+    ...demoProperties,
+  ];
+
+  const openGuideArticle = (guideId: string | null = null) => {
+    setSelectedGuideId(guideId);
+    setAppArea('guides');
+  };
 
   const pushActivity = (event: Omit<ActivityEvent, 'id' | 'timestamp'>) => {
     const newEvent: ActivityEvent = {
@@ -117,40 +205,227 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
     setActivity((prev) => [newEvent, ...prev]);
   };
 
-  const updateAgentProfile = (id: AgentId, updates: Partial<AgentProfile>) => {
-    setAgents((prev) => ({
-      ...prev,
-      [id]: { ...prev[id], ...updates },
-    }));
+  const loadCloudState = useCallback(async (user: User | null) => {
+    const admin = Boolean(user?.emailVerified && isAdminEmail(user?.email));
+    try {
+      const [dirAgencies, publicListings] = await Promise.all([
+        fetchDirectoryAgencies(admin),
+        fetchPublicVerifiedListings(),
+      ]);
+
+      const agencyMap: Record<string, AgentProfile> = {};
+      for (const a of dirAgencies) {
+        agencyMap[a.id] = a;
+      }
+
+      if (user) {
+        const [ownAgency, ownPrivate, agentListings] = await Promise.all([
+          fetchOwnAgencyProfile(user.uid),
+          fetchOwnAgencyPrivateProfile(user.uid),
+          fetchAgentAccessibleListings(user.uid, admin),
+        ]);
+
+        if (ownAgency) {
+          agencyMap[ownAgency.id] = ownAgency;
+          setRegisteredAgency(ownAgency);
+          setActiveAgentId(ownAgency.id);
+        } else {
+          setRegisteredAgency(null);
+        }
+        setRegisteredPrivateProfile(ownPrivate);
+
+        const mergedListings = new Map<string, PropertyListing>();
+        for (const p of [...agentListings, ...publicListings]) {
+          mergedListings.set(p.id, p);
+        }
+        setCloudProperties(Array.from(mergedListings.values()));
+      } else {
+        setRegisteredAgency(null);
+        setRegisteredPrivateProfile(null);
+        setCloudProperties(publicListings);
+      }
+
+      setCloudAgencies(agencyMap);
+    } catch (err) {
+      console.error('Failed to sync cloud directory/listings:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      setAuthReady(true);
+      void loadCloudState(user);
+    });
+    return unsubscribe;
+  }, [loadCloudState]);
+
+  const refreshCloudData = async () => {
+    await loadCloudState(auth.currentUser);
+  };
+
+  const signInWithGoogle = async () => {
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      await loadCloudState(cred.user);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to sign in with Google.';
+      if (msg.includes('popup-closed-by-user')) {
+        return;
+      }
+      if (msg.includes('popup-blocked')) {
+        setAuthError(
+          'Your browser blocked the Google sign-in window. Please allow pop-ups for this site and try again.'
+        );
+      } else if (msg.includes('unauthorized-domain')) {
+        setAuthError(
+          'This domain is not yet authorised in Firebase Authentication. Add your custom domain (mols.network) in Firebase Console → Authentication → Settings → Authorised domains.'
+        );
+      } else if (!msg.includes('cancelled-popup-request')) {
+        setAuthError(msg);
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const signOutAgent = async () => {
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      await signOut(auth);
+      setRegisteredAgency(null);
+      setRegisteredPrivateProfile(null);
+      setActiveAgentId('agent-a');
+      await loadCloudState(null);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Unable to sign out.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const registerAgency: NetworkContextValue['registerAgency'] = async (input) => {
+    const user = auth.currentUser;
+    if (!user) {
+      return { ok: false, error: 'Please sign in with Google first.' };
+    }
+    if (!user.emailVerified) {
+      return {
+        ok: false,
+        error: 'A verified email account is required before agency registration.',
+      };
+    }
+
+    try {
+      const { agency, privateInfo } = await registerAgencyInFirestore(
+        user.uid,
+        input,
+        isAdminUser
+      );
+      setRegisteredAgency(agency);
+      setRegisteredPrivateProfile(privateInfo);
+      setCloudAgencies((prev) => ({ ...prev, [agency.id]: agency }));
+      setActiveAgentId(agency.id);
+      pushActivity({
+        actorId: agency.id,
+        category: 'Admin',
+        summary: `Registered ${agency.agencyName} (${agency.jurisdictionType})`,
+        detail: `${agency.agencyName} completed UK/International legal onboarding and saved their agency profile.`,
+      });
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to save agency registration.',
+      };
+    }
+  };
+
+  const updateAgentProfile: NetworkContextValue['updateAgentProfile'] = async (
+    id,
+    updates,
+    privateUpdates
+  ) => {
+    const target = agents[id];
+    if (target?.isRegisteredAccount && firebaseUser?.uid === id) {
+      await updateAgencyProfileInFirestore(id, updates, privateUpdates);
+      setRegisteredAgency((prev) => (prev ? { ...prev, ...updates } : prev));
+      setCloudAgencies((prev) => ({
+        ...prev,
+        [id]: { ...(prev[id] ?? target), ...updates },
+      }));
+      if (privateUpdates) {
+        setRegisteredPrivateProfile((prev) =>
+          prev ? { ...prev, ...privateUpdates } : prev
+        );
+      }
+    } else {
+      setDemoAgents((prev) => ({
+        ...prev,
+        [id]: { ...prev[id], ...updates },
+      }));
+    }
+
     pushActivity({
       actorId: id,
       category: 'Admin',
-      summary: `${agents[id].agencyName} updated agency profile`,
+      summary: `${agents[id]?.agencyName ?? id} updated agency profile`,
       detail: `Updated agency profile settings and collaboration preferences.`,
     });
   };
 
-  const adminUpdateAgentStatus = (id: AgentId, status: AdminAgentStatus) => {
-    setAgents((prev) => ({
-      ...prev,
-      [id]: { ...prev[id], status },
-    }));
+  const adminUpdateAgentStatus: NetworkContextValue['adminUpdateAgentStatus'] = async (
+    id,
+    status
+  ) => {
+    const target = agents[id];
+    if (target?.isRegisteredAccount) {
+      await adminUpdateAgencyStatusInFirestore(id, status);
+      setCloudAgencies((prev) => ({
+        ...prev,
+        [id]: { ...(prev[id] ?? target), status },
+      }));
+      if (registeredAgency?.id === id) {
+        setRegisteredAgency((prev) => (prev ? { ...prev, status } : prev));
+      }
+    } else {
+      setDemoAgents((prev) => ({
+        ...prev,
+        [id]: { ...prev[id], status },
+      }));
+    }
+
     pushActivity({
       actorId: 'admin',
       category: 'Admin',
-      summary: `Admin set ${agents[id].code} (${agents[id].agencyName}) to ${status}`,
-      detail: `Demonstration compliance review updated agency status to ${status}.`,
+      summary: `Admin set ${agents[id]?.code ?? id} (${agents[id]?.agencyName ?? id}) to ${status}`,
+      detail: `Compliance review updated agency status to ${status}.`,
     });
   };
 
-  const adminUpdateListingStatus = (
-    propertyId: string,
-    adminStatus: AdminListingStatus
+  const adminUpdateListingStatus: NetworkContextValue['adminUpdateListingStatus'] = async (
+    propertyId,
+    adminStatus
   ) => {
     const prop = properties.find((p) => p.id === propertyId);
-    setProperties((prev) =>
-      prev.map((p) => (p.id === propertyId ? { ...p, adminStatus } : p))
-    );
+    if (prop?.isCloudPersisted) {
+      await adminUpdateListingStatusInFirestore(propertyId, adminStatus);
+      setCloudProperties((prev) =>
+        prev.map((p) => (p.id === propertyId ? { ...p, adminStatus } : p))
+      );
+    } else {
+      setDemoProperties((prev) =>
+        prev.map((p) => (p.id === propertyId ? { ...p, adminStatus } : p))
+      );
+    }
+
     if (prop) {
       pushActivity({
         actorId: 'admin',
@@ -162,73 +437,160 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
-  const addProperty: NetworkContextValue['addProperty'] = (input) => {
+  const addProperty: NetworkContextValue['addProperty'] = async (input) => {
+    const duplicate = findDuplicateUnitListing(
+      properties,
+      input.addressLine,
+      input.postcode
+    );
+    if (duplicate) {
+      const holder =
+        agents[duplicate.listingAgentId]?.agencyName ?? duplicate.listingAgentId;
+      throw new Error(
+        `Repeated listing blocked: this unit (${duplicate.addressLine}, ${duplicate.postcode}) is already registered under ${duplicate.reference} by ${holder}. The first agent to upload a unit retains sole listing priority.`
+      );
+    }
+
+    const actorAgency = agents[input.listingAgentId];
+    if (
+      actorAgency?.isRegisteredAccount &&
+      firebaseUser &&
+      firebaseUser.uid === input.listingAgentId
+    ) {
+      const created = await createListingInFirestore(
+        firebaseUser.uid,
+        isAdminUser,
+        input
+      );
+      setCloudProperties((prev) => [created, ...prev]);
+      pushActivity({
+        actorId: input.listingAgentId,
+        propertyId: created.id,
+        category: 'Listing',
+        summary: `${actorAgency.code} published ${created.reference}`,
+        detail: `Persistent ${created.propertyType.toLowerCase()} in ${created.area} (£${created.rentPcm.toLocaleString()} pcm) saved to database.`,
+      });
+      return created;
+    }
+
     const id = `prop-${Date.now()}`;
     const cleanPostcode = input.postcode.split(' ')[0]?.toUpperCase() || 'UK';
     const refNum = Math.floor(100 + Math.random() * 899);
+    const cappedRent = clampAdvertisedRentPcm(input.rentPcm);
     const newListing: PropertyListing = {
       ...input,
+      rentPcm: cappedRent,
+      depositWeeks: Math.min(
+        input.depositWeeks,
+        getStatutoryDepositCapWeeks(cappedRent)
+      ),
       id,
-      reference: `MLS-${cleanPostcode}-${refNum}`,
+      reference: `MOLS-${cleanPostcode}-${refNum}`,
       adminStatus: 'Verified',
       createdAt: new Date().toISOString(),
     };
-    setProperties((prev) => [newListing, ...prev]);
+    setDemoProperties((prev) => [newListing, ...prev]);
     pushActivity({
       actorId: input.listingAgentId,
       propertyId: id,
       category: 'Listing',
-      summary: `${agents[input.listingAgentId].code} added ${newListing.reference}`,
+      summary: `${agents[input.listingAgentId]?.code ?? input.listingAgentId} added ${newListing.reference}`,
       detail: `New ${newListing.propertyType.toLowerCase()} in ${newListing.area} (£${newListing.rentPcm.toLocaleString()} pcm) added with sharing scope: ${newListing.sharingScope}.`,
     });
     return newListing;
   };
 
-  const updateProperty = (id: string, updates: Partial<PropertyListing>) => {
-    setProperties((prev) =>
-      prev.map((p) => {
-        if (p.id !== id) return p;
-        // Enforce non-exclusive rule: listingAgentId cannot be reassigned via general edit
-        return { ...p, ...updates, listingAgentId: p.listingAgentId };
-      })
-    );
-    const target = properties.find((p) => p.id === id);
-    if (target) {
-      pushActivity({
-        actorId: target.listingAgentId,
-        propertyId: id,
-        category: 'Listing',
-        summary: `${agents[target.listingAgentId].code} updated ${target.reference}`,
-        detail: `Property details or availability updated for ${target.addressLine}.`,
-      });
-    }
-  };
-
-  const updateSharingSettings = (
-    id: string,
-    sharingScope: SharingScope,
-    sharingPermissionGranted: boolean,
-    selectedPartnerIds: AgentId[],
-    proposedSplitListing: number,
-    proposedSplitIntroducing: number
+  const updateProperty: NetworkContextValue['updateProperty'] = async (
+    id,
+    updates
   ) => {
     const target = properties.find((p) => p.id === id);
     if (!target) return;
-    setProperties((prev) =>
-      prev.map((p) =>
-        p.id === id
-          ? {
-              ...p,
-              sharingScope,
-              sharingPermissionGranted:
-                sharingScope === 'Private' ? false : sharingPermissionGranted,
-              selectedPartnerIds,
-              proposedSplitListing,
-              proposedSplitIntroducing,
-            }
-          : p
-      )
+
+    const nextAddr = updates.addressLine ?? target.addressLine;
+    const nextPostcode = updates.postcode ?? target.postcode;
+    const duplicate = findDuplicateUnitListing(
+      properties,
+      nextAddr,
+      nextPostcode,
+      id
     );
+    if (duplicate) {
+      throw new Error(
+        `Repeated listing blocked: this unit is already registered under ${duplicate.reference}. The first agent to upload a unit retains sole listing priority.`
+      );
+    }
+
+    const nextRent =
+      typeof updates.rentPcm === 'number'
+        ? clampAdvertisedRentPcm(updates.rentPcm)
+        : target.rentPcm;
+    const maxWeeks = getStatutoryDepositCapWeeks(nextRent);
+    const nextDepositWeeks =
+      typeof updates.depositWeeks === 'number'
+        ? Math.min(updates.depositWeeks, maxWeeks)
+        : maxWeeks;
+
+    const mergedUpdates: Partial<PropertyListing> = {
+      ...updates,
+      rentPcm: nextRent,
+      depositWeeks: nextDepositWeeks,
+      listingAgentId: target.listingAgentId,
+    };
+
+    if (target.isCloudPersisted) {
+      await updateListingInFirestore(id, mergedUpdates);
+      setCloudProperties((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, ...mergedUpdates } : p))
+      );
+    } else {
+      setDemoProperties((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, ...mergedUpdates } : p))
+      );
+    }
+
+    pushActivity({
+      actorId: target.listingAgentId,
+      propertyId: id,
+      category: 'Listing',
+      summary: `${agents[target.listingAgentId]?.code ?? target.listingAgentId} updated ${target.reference}`,
+      detail: `Property details or availability updated for ${target.addressLine}.`,
+    });
+  };
+
+  const updateSharingSettings: NetworkContextValue['updateSharingSettings'] = async (
+    id,
+    sharingScope,
+    sharingPermissionGranted,
+    selectedPartnerIds,
+    proposedSplitListing,
+    proposedSplitIntroducing
+  ) => {
+    const target = properties.find((p) => p.id === id);
+    if (!target) return;
+
+    const effectiveGranted =
+      sharingScope === 'Private' ? false : sharingPermissionGranted;
+
+    const patch: Partial<PropertyListing> = {
+      sharingScope,
+      sharingPermissionGranted: effectiveGranted,
+      selectedPartnerIds,
+      proposedSplitListing,
+      proposedSplitIntroducing,
+    };
+
+    if (target.isCloudPersisted) {
+      await updateListingInFirestore(id, patch);
+      setCloudProperties((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, ...patch } : p))
+      );
+    } else {
+      setDemoProperties((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, ...patch } : p))
+      );
+    }
+
     pushActivity({
       actorId: target.listingAgentId,
       propertyId: id,
@@ -236,7 +598,7 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
       summary: `${target.reference} sharing set to ${sharingScope}`,
       detail:
         sharingScope === 'Private'
-          ? `Sharing disabled — listing retained strictly internal to ${agents[target.listingAgentId].agencyName}.`
+          ? `Sharing disabled — listing retained strictly internal to ${agents[target.listingAgentId]?.agencyName ?? target.listingAgentId}.`
           : `Sharing enabled (${sharingScope}) with ${proposedSplitListing}/${proposedSplitIntroducing} proposed fee split.`,
     });
   };
@@ -303,12 +665,14 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
     };
 
     setIntroductions((prev) => [newIntro, ...prev]);
+    const introAgency = agents[introducingAgentId];
+    const listAgency = agents[property.listingAgentId];
     pushActivity({
       actorId: introducingAgentId,
       propertyId,
       category: 'Introduction',
-      summary: `Tenant introduction ${newIntro.anonymisedTenantRef} logged by ${agents[introducingAgentId].code}`,
-      detail: `${agents[introducingAgentId].agencyName} registered anonymised applicant ${newIntro.anonymisedTenantRef} against ${property.reference} (Listed by ${agents[property.listingAgentId].code}). Proposed split: ${splitListingPercent}/${splitIntroducingPercent}.`,
+      summary: `Tenant introduction ${newIntro.anonymisedTenantRef} logged by ${introAgency?.code ?? introducingAgentId}`,
+      detail: `${introAgency?.agencyName ?? introducingAgentId} registered anonymised applicant ${newIntro.anonymisedTenantRef} against ${property.reference} (Listed by ${listAgency?.code ?? property.listingAgentId}). Proposed split: ${splitListingPercent}/${splitIntroducingPercent}.`,
     });
 
     return { ok: true, introduction: newIntro };
@@ -342,7 +706,7 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
       propertyId: intro.propertyId,
       category: 'Commission',
       summary: `Commission split ${decision.toLowerCase()} for ${intro.anonymisedTenantRef}`,
-      detail: `${agents[actorAgentId].agencyName} ${decision.toLowerCase()} the ${intro.splitListingPercent}/${intro.splitIntroducingPercent} commission split on ${prop?.reference ?? intro.propertyId}.`,
+      detail: `${agents[actorAgentId]?.agencyName ?? actorAgentId} ${decision.toLowerCase()} the ${intro.splitListingPercent}/${intro.splitIntroducingPercent} commission split on ${prop?.reference ?? intro.propertyId}.`,
     });
   };
 
@@ -354,6 +718,14 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
     const intro = introductions.find((i) => i.id === introId);
     if (!intro) return;
     const prop = properties.find((p) => p.id === intro.propertyId);
+    const maxAllowedOffer = Math.min(
+      prop?.rentPcm ?? MAX_ADVERTISED_RENT_PCM,
+      MAX_ADVERTISED_RENT_PCM
+    );
+    const safeOffer =
+      typeof offerRentPcm === 'number'
+        ? Math.min(Math.max(0, offerRentPcm), maxAllowedOffer)
+        : undefined;
 
     setIntroductions((prev) =>
       prev.map((i) =>
@@ -361,7 +733,7 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
           ? {
               ...i,
               stage,
-              offerRentPcm: offerRentPcm ?? i.offerRentPcm,
+              offerRentPcm: safeOffer ?? i.offerRentPcm,
             }
           : i
       )
@@ -372,7 +744,7 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
       propertyId: intro.propertyId,
       category: 'Progression',
       summary: `${intro.anonymisedTenantRef} moved to ${stage}`,
-      detail: `Progression updated on ${prop?.reference ?? intro.propertyId}${offerRentPcm ? ` at £${offerRentPcm.toLocaleString()} pcm` : ''}.`,
+      detail: `Progression updated on ${prop?.reference ?? intro.propertyId}${safeOffer ? ` at £${safeOffer.toLocaleString()} pcm` : ''}.`,
     });
   };
 
@@ -383,7 +755,10 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
       ...input,
       id: `view-${Date.now()}`,
       listingAgentId,
-      status: input.visitorType === 'Direct Tenant Enquiry (Demo)' ? 'Requested' : 'Confirmed',
+      status:
+        input.visitorType === 'Direct Tenant Enquiry (Demo)'
+          ? 'Requested'
+          : 'Confirmed',
     };
     setViewings((prev) => [newViewing, ...prev]);
 
@@ -392,7 +767,7 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
       propertyId: input.propertyId,
       category: 'Viewing',
       summary: `Viewing ${newViewing.status.toLowerCase()} for ${prop?.reference ?? input.propertyId}`,
-      detail: `${input.date} at ${input.timeSlot} · ${input.visitorRef}. Hosted by ${agents[listingAgentId].agencyName}.`,
+      detail: `${input.date} at ${input.timeSlot} · ${input.visitorRef}. Hosted by ${agents[listingAgentId]?.agencyName ?? listingAgentId}.`,
     });
 
     return newViewing;
@@ -419,12 +794,12 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const resetDemoData = () => {
-    setAgents(INITIAL_AGENTS);
-    setProperties(INITIAL_PROPERTIES);
+    setDemoAgents(INITIAL_AGENTS);
+    setDemoProperties(INITIAL_PROPERTIES);
     setIntroductions(INITIAL_INTRODUCTIONS);
     setViewings(INITIAL_VIEWINGS);
     setActivity(INITIAL_ACTIVITY);
-    setActiveAgentId('agent-a');
+    setActiveAgentId(registeredAgency?.id ?? 'agent-a');
     setSelectedPublicPropertyId(null);
   };
 
@@ -439,6 +814,21 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
         setActiveAgentId,
         selectedPublicPropertyId,
         setSelectedPublicPropertyId,
+        selectedGuideId,
+        setSelectedGuideId,
+        openGuideArticle,
+        authReady,
+        firebaseUser,
+        authLoading,
+        authError,
+        isAdminUser,
+        registeredAgency,
+        registeredPrivateProfile,
+        needsAgencyOnboarding,
+        signInWithGoogle,
+        signOutAgent,
+        registerAgency,
+        refreshCloudData,
         agents,
         properties,
         introductions,

@@ -1,122 +1,97 @@
-import React, { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import React from 'react';
 import { useNetwork } from '../context/NetworkContext';
 import { AppArea } from '../types';
+import { MlsBrandLogo } from './MlsBrandLogo';
 
 export const TopBar: React.FC = () => {
-  const { appArea, setAppArea, setSelectedPublicPropertyId } = useNetwork();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const {
+    appArea,
+    setAppArea,
+    setSelectedPublicPropertyId,
+    setSelectedGuideId,
+  } = useNetwork();
 
   const navigateTo = (area: AppArea) => {
     setAppArea(area);
     if (area === 'public') {
       setSelectedPublicPropertyId(null);
     }
-    setMobileOpen(false);
+    if (area === 'guides') {
+      setSelectedGuideId(null);
+    }
   };
 
-  const navItems: { id: AppArea; label: string }[] = [
-    { id: 'public', label: 'Public Lettings' },
-    { id: 'agent', label: 'Agent Network' },
-    { id: 'rules', label: 'Collaboration Rules' },
-    { id: 'admin', label: 'Admin Review' },
-  ];
-
-  const primaryAction =
-    appArea === 'agent'
-      ? {
-          label: 'Public Tenant Site',
-          onClick: () => navigateTo('public'),
-        }
-      : {
-          label: 'Enter Agent Portal',
-          onClick: () => navigateTo('agent'),
-        };
+  const isLandlordArea = appArea === 'landlords';
+  const isAgentArea = appArea === 'agent';
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200">
-      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+    <header
+      className={`sticky top-0 z-40 border-b shadow-sm transition-colors duration-200 ${
+        isLandlordArea
+          ? 'bg-white text-black border-b-4 border-[#1D70B8]'
+          : isAgentArea
+          ? 'bg-[#0B1F3A] text-white border-b-4 border-[#FFDD00]'
+          : 'bg-[#0E2646] text-white border-blue-800/80'
+      }`}
+    >
+      <div className="max-w-[1360px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-4">
         <button
           type="button"
           onClick={() => navigateTo('public')}
-          className="font-display text-lg sm:text-xl font-semibold tracking-tight text-slate-900 whitespace-nowrap shrink-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded"
+          className="whitespace-nowrap shrink-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D70B8] rounded min-w-0"
         >
-          MLS Agent Network
+          <MlsBrandLogo variant={isLandlordArea ? 'light' : 'dark'} />
         </button>
 
         <nav
-          aria-label="Primary sections"
-          className="hidden md:flex items-center gap-7 text-sm font-medium"
+          aria-label="Primary navigation"
+          className="flex items-center gap-3 sm:gap-5"
         >
-          {navItems.map((item) => {
-            const active = appArea === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => navigateTo(item.id)}
-                className={`py-1 whitespace-nowrap shrink-0 border-b-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${
-                  active
-                    ? 'border-[#1B365D] text-slate-900 font-semibold'
-                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            onClick={() => navigateTo('public')}
+            className={`py-1.5 text-sm sm:text-base whitespace-nowrap shrink-0 border-b-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D70B8] ${
+              appArea === 'public'
+                ? 'border-sky-300 text-white font-semibold'
+                : isLandlordArea
+                ? 'border-transparent text-black hover:text-[#1D70B8] hover:border-[#1D70B8] font-bold'
+                : isAgentArea
+                ? 'border-transparent text-[#FFDD00] hover:text-white hover:border-[#FFDD00] font-bold'
+                : 'border-transparent text-blue-200 hover:text-white hover:border-blue-400/60 font-medium'
+            }`}
+          >
+            {appArea === 'public' ? 'Find a Home' : '← Find a Home'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateTo('landlords')}
+            className={`py-1.5 text-sm sm:text-base whitespace-nowrap shrink-0 border-b-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D70B8] ${
+              isLandlordArea
+                ? 'border-[#1D70B8] text-[#1D70B8] font-bold'
+                : isAgentArea
+                ? 'border-transparent text-blue-100 hover:text-white hover:border-white font-semibold'
+                : 'border-transparent text-blue-200 hover:text-white hover:border-sky-300 font-medium'
+            }`}
+          >
+            List as Landlord
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateTo('agent')}
+            className={`py-1.5 px-3 rounded-md text-sm sm:text-base whitespace-nowrap shrink-0 font-bold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDD00] ${
+              isAgentArea
+                ? 'bg-[#FFDD00] text-black'
+                : isLandlordArea
+                ? 'bg-[#0B1F3A] text-[#FFDD00] hover:bg-black'
+                : 'bg-[#FFDD00] text-black hover:bg-yellow-300'
+            }`}
+          >
+            Agent Portal
+          </button>
         </nav>
-
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={primaryAction.onClick}
-            className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-xs font-semibold text-white bg-[#1B365D] rounded-lg hover:bg-[#142947] transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#1B365D]"
-          >
-            {primaryAction.label}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
-          >
-            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-        </div>
       </div>
-
-      {mobileOpen && (
-        <div className="md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1">
-          {navItems.map((item) => {
-            const active = appArea === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => navigateTo(item.id)}
-                className={`w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                  active
-                    ? 'bg-slate-100 text-slate-900 font-semibold'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-          <div className="pt-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={primaryAction.onClick}
-              className="w-full px-4 py-2.5 text-sm font-semibold text-white bg-[#1B365D] rounded-lg"
-            >
-              {primaryAction.label}
-            </button>
-          </div>
-        </div>
-      )}
     </header>
   );
 };

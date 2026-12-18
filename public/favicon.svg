@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0F294A" />
+  <path d="M 8 46 A 24 22 0 0 1 56 46 Z" fill="#3B82F6" fill-opacity="0.18" />
+
+  <!-- MOLS Monogram -->
+  <text
+    x="32"
+    y="16.5"
+    text-anchor="middle"
+    fill="#FFFFFF"
+    font-family="Georgia, serif"
+    font-size="9.8"
+    font-weight="700"
+    letter-spacing="1"
+  >MOLS</text>
+
+  <!-- Left Georgian House -->
+  <rect x="9" y="29" width="13" height="17" fill="#1D4477" stroke="#93C5FD" stroke-width="1.3" />
+  <polygon points="8,29 15.5,23 23,29" fill="#25548F" stroke="#BFDBFE" stroke-width="1.2" />
+  <rect x="12" y="33" width="3" height="4" fill="#EFF6FF" />
+  <path d="M 16 46 L 16 40 A 2 2 0 0 1 20 40 L 20 46 Z" fill="#60A5FA" />
+
+  <!-- Center Townhouse -->
+  <rect x="24" y="23" width="16" height="23" fill="#25548F" stroke="#DBEAFE" stroke-width="1.4" />
+  <rect x="23" y="21" width="18" height="2.5" fill="#60A5FA" />
+  <path d="M 27 34 L 27 28 A 2 2 0 0 1 31 28 L 31 34 Z" fill="#FFFFFF" />
+  <path d="M 33 34 L 33 28 A 2 2 0 0 1 37 28 L 37 34 Z" fill="#FFFFFF" />
+  <rect x="30" y="37" width="4" height="9" fill="#0F294A" stroke="#93C5FD" stroke-width="1" />
+
+  <!-- Right Loft -->
+  <rect x="42" y="31" width="13" height="15" fill="#183A68" stroke="#93C5FD" stroke-width="1.3" />
+  <rect x="44.5" y="34" width="8" height="8" fill="#EFF6FF" stroke="#60A5FA" stroke-width="1" />
+
+  <!-- Blue River Wave -->
+  <path
+    d="M 7 52 Q 19 48, 32 52 T 57 51"
+    fill="none"
+    stroke="#60A5FA"
+    stroke-width="2.4"
+    stroke-linecap="round"
+  />
+</svg>

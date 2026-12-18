@@ -1,0 +1,215 @@
+{
+  "entities": {
+    "AgencyProfile": {
+      "title": "AgencyProfile",
+      "description": "Public and co-broking business profile for a registered UK or international letting agency on mols.network. Contains zero personal PII.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "agentName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "agencyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "legalEntityName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "roleTitle": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "jurisdictionType": { "type": "string", "enum": ["UK", "International"] },
+        "accountRole": { "type": "string", "enum": ["agent", "property_manager", "landlord"] },
+        "countryCode": { "type": "string", "minLength": 2, "maxLength": 3, "pattern": "^[A-Z]{2,3}$" },
+        "countryName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "postcodeCoverage": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "companyRegNumber": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "membershipNo": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "accreditation": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "redressScheme": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "redressNumber": { "type": "string", "maxLength": 60 },
+        "cmpScheme": { "type": "string", "maxLength": 80 },
+        "cmpNumber": { "type": "string", "maxLength": 60 },
+        "icoNumber": { "type": "string", "maxLength": 60 },
+        "internationalLicenseNo": { "type": "string", "maxLength": 80 },
+        "canListUkDirectly": { "type": "boolean" },
+        "defaultSplitListing": { "type": "number" },
+        "defaultSplitIntroducing": { "type": "number" },
+        "status": { "type": "string", "enum": ["Approved", "Under Review", "Suspended"] },
+        "bio": { "type": "string", "maxLength": 800 },
+        "partnerIds": { "type": "array" },
+        "landlordCharterAccepted": { "type": "boolean" },
+        "rentersActAccepted": { "type": "boolean" },
+        "gdprAmlAccepted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "code",
+        "agentName",
+        "agencyName",
+        "legalEntityName",
+        "roleTitle",
+        "jurisdictionType",
+        "accountRole",
+        "countryCode",
+        "countryName",
+        "region",
+        "postcodeCoverage",
+        "companyRegNumber",
+        "membershipNo",
+        "accreditation",
+        "redressScheme",
+        "canListUkDirectly",
+        "defaultSplitListing",
+        "defaultSplitIntroducing",
+        "status",
+        "bio",
+        "partnerIds",
+        "landlordCharterAccepted",
+        "rentersActAccepted",
+        "gdprAmlAccepted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AgencyPrivateInfo": {
+      "title": "AgencyPrivateInfo",
+      "description": "Strictly isolated PII, compliance officer, and legal acceptance record for an agency owner and admins only.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contactEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "contactPhone": { "type": "string", "minLength": 6, "maxLength": 40 },
+        "registeredOfficeAddress": { "type": "string", "minLength": 5, "maxLength": 240 },
+        "complianceOfficerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "amlChecksConfirmed": { "type": "boolean" },
+        "acceptedTermsVersion": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "contactEmail",
+        "contactPhone",
+        "registeredOfficeAddress",
+        "complianceOfficerName",
+        "amlChecksConfirmed",
+        "acceptedTermsVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PropertyListingDoc": {
+      "title": "PropertyListingDoc",
+      "description": "Persistent residential letting listing capped at £7,500 pcm with UK statutory compliance metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reference": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "addressLine": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "area": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "postcode": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "propertyType": { "type": "string", "enum": ["House", "Flat", "Apartment", "Studio", "Maisonette"] },
+        "bedrooms": { "type": "number" },
+        "bathrooms": { "type": "number" },
+        "rentPcm": { "type": "number" },
+        "depositWeeks": { "type": "number" },
+        "furnishing": { "type": "string", "enum": ["Furnished", "Unfurnished", "Part-Furnished"] },
+        "epcRating": { "type": "string", "enum": ["A", "B", "C", "D"] },
+        "councilTaxBand": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "availableFrom": { "type": "string", "minLength": 2, "maxLength": 50 },
+        "imageUrl": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "features": { "type": "array" },
+        "listingAgentId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sharingScope": { "type": "string", "enum": ["Private", "Selected Partners", "Open Network"] },
+        "selectedPartnerIds": { "type": "array" },
+        "sharingPermissionGranted": { "type": "boolean" },
+        "proposedSplitListing": { "type": "number" },
+        "proposedSplitIntroducing": { "type": "number" },
+        "publicListed": { "type": "boolean" },
+        "adminStatus": { "type": "string", "enum": ["Verified", "Pending Review", "Flagged"] },
+        "landlordProtectedNote": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "reference",
+        "title",
+        "addressLine",
+        "area",
+        "city",
+        "postcode",
+        "propertyType",
+        "bedrooms",
+        "bathrooms",
+        "rentPcm",
+        "depositWeeks",
+        "furnishing",
+        "epcRating",
+        "councilTaxBand",
+        "availableFrom",
+        "imageUrl",
+        "description",
+        "features",
+        "listingAgentId",
+        "sharingScope",
+        "selectedPartnerIds",
+        "sharingPermissionGranted",
+        "proposedSplitListing",
+        "proposedSplitIntroducing",
+        "publicListed",
+        "adminStatus",
+        "landlordProtectedNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ListingLandlordPrivate": {
+      "title": "ListingLandlordPrivate",
+      "description": "Confidential landlord instruction reference accessible strictly to the listing owner agency and admins.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "landlordProtectedNote": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "landlordProtectedNote", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Admin RBAC marker document.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/agencies/{agencyId}": {
+      "schema": { "$ref": "#/entities/AgencyProfile" },
+      "description": "Registered real UK and international agency business profiles (zero PII)."
+    },
+    "/agencyPrivate/{agencyId}": {
+      "schema": { "$ref": "#/entities/AgencyPrivateInfo" },
+      "description": "Strictly private contact email, phone, registered office address, and compliance officer details for each agency."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/PropertyListingDoc" },
+      "description": "Persistent residential rental listings managed by registered agencies."
+    },
+    "/listings/{listingId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/ListingLandlordPrivate" },
+      "description": "Confidential landlord instruction notes protected under the parent listing owner's Master Gate."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Network administrator RBAC documents."
+    }
+  }
+}

@@ -2,6 +2,14 @@ import React, { useState } from 'react';
 import { Lock, X } from 'lucide-react';
 import { useNetwork } from '../../context/NetworkContext';
 import { AgentId, PropertyListing, PropertyType, SharingScope } from '../../types';
+import { CommissionSplitBar } from '../CommissionSplitBar';
+import { calculateAnnualisedCommissionEstimate } from '../../utils/format';
+import {
+  clampAdvertisedRentPcm,
+  findDuplicateUnitListing,
+  getStatutoryDepositCapWeeks,
+  MAX_ADVERTISED_RENT_PCM,
+} from '../../utils/tenancyLaws';
 
 interface ListingEditorModalProps {
   existingListing?: PropertyListing;
@@ -39,8 +47,14 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
   existingListing,
   onClose,
 }) => {
-  const { activeAgentId, agents, addProperty, updateProperty, updateSharingSettings } =
-    useNetwork();
+  const {
+    activeAgentId,
+    agents,
+    properties,
+    addProperty,
+    updateProperty,
+    updateSharingSettings,
+  } = useNetwork();
 
   const otherAgents = (Object.keys(agents) as AgentId[]).filter(
     (id) => id !== (existingListing?.listingAgentId ?? activeAgentId)
@@ -71,7 +85,7 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
     existingListing?.councilTaxBand ?? 'Band E (RBKC)'
   );
   const [availableFrom, setAvailableFrom] = useState(
-    existingListing?.availableFrom ?? '10 Jan 2027'
+    existingListing?.availableFrom ?? 'Available Now'
   );
   const [imageUrl, setImageUrl] = useState(
     existingListing?.imageUrl ?? DEMO_PHOTO_CHOICES[0].url
@@ -107,6 +121,16 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
 
   const splitIntroducing = 100 - splitListing;
 
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const duplicateUnit = findDuplicateUnitListing(
+    properties,
+    addressLine,
+    postcode,
+    existingListing?.id
+  );
+
   const togglePartner = (partnerId: AgentId) => {
     setSelectedPartnerIds((prev) =>
       prev.includes(partnerId)
@@ -115,8 +139,41 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
+
+    if (duplicateUnit) {
+      const holderName =
+        agents[duplicateUnit.listingAgentId]?.agencyName ??
+        duplicateUnit.listingAgentId;
+      setSubmitError(
+        `Repeated listing blocked: this unit (${duplicateUnit.addressLine}, ${duplicateUnit.postcode}) is already listed under ${duplicateUnit.reference} by ${holderName}. The first agent to upload the unit keeps it in the system.`
+      );
+      return;
+    }
+
+    if (
+      title.trim().length < 3 ||
+      addressLine.trim().length < 3 ||
+      area.trim().length < 2 ||
+      city.trim().length < 2 ||
+      postcode.trim().length < 2
+    ) {
+      setSubmitError(
+        'Please complete Headline (3+ chars), Street Address (3+ chars), Area, City, and Postcode.'
+      );
+      return;
+    }
+
+    if (description.trim().length < 10) {
+      setSubmitError(
+        'Please enter a property description of at least 10 characters.'
+      );
+      return;
+    }
+
+    setSaving(true);
     const features = featuresRaw
       .split(',')
       .map((s) => s.trim())
@@ -125,66 +182,76 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
     const effectivePermission =
       sharingScope === 'Private' ? false : sharingPermissionGranted;
 
-    if (existingListing) {
-      updateProperty(existingListing.id, {
-        title,
-        addressLine,
-        area,
-        city,
-        postcode,
-        propertyType,
-        bedrooms: propertyType === 'Studio' ? 0 : bedrooms,
-        bathrooms,
-        rentPcm,
-        furnishing,
-        epcRating,
-        councilTaxBand,
-        availableFrom,
-        imageUrl,
-        description,
-        features,
-        publicListed,
-        landlordProtectedNote,
-      });
-      updateSharingSettings(
-        existingListing.id,
-        sharingScope,
-        effectivePermission,
-        selectedPartnerIds,
-        splitListing,
-        splitIntroducing
+    const safeRent = clampAdvertisedRentPcm(rentPcm);
+
+    try {
+      if (existingListing) {
+        await updateProperty(existingListing.id, {
+          title,
+          addressLine,
+          area,
+          city,
+          postcode,
+          propertyType,
+          bedrooms: propertyType === 'Studio' ? 0 : bedrooms,
+          bathrooms,
+          rentPcm: safeRent,
+          depositWeeks: getStatutoryDepositCapWeeks(safeRent),
+          furnishing,
+          epcRating,
+          councilTaxBand,
+          availableFrom,
+          imageUrl,
+          description,
+          features,
+          publicListed,
+          landlordProtectedNote,
+        });
+        await updateSharingSettings(
+          existingListing.id,
+          sharingScope,
+          effectivePermission,
+          selectedPartnerIds,
+          splitListing,
+          splitIntroducing
+        );
+      } else {
+        await addProperty({
+          title,
+          addressLine,
+          area,
+          city,
+          postcode,
+          propertyType,
+          bedrooms: propertyType === 'Studio' ? 0 : bedrooms,
+          bathrooms,
+          rentPcm: safeRent,
+          depositWeeks: getStatutoryDepositCapWeeks(safeRent),
+          furnishing,
+          epcRating,
+          councilTaxBand,
+          availableFrom,
+          imageUrl,
+          description,
+          features,
+          listingAgentId: activeAgentId,
+          sharingScope,
+          selectedPartnerIds,
+          sharingPermissionGranted: effectivePermission,
+          proposedSplitListing: splitListing,
+          proposedSplitIntroducing: splitIntroducing,
+          publicListed,
+          landlordProtectedNote,
+        });
+      }
+      onClose();
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Unable to save listing.'
       );
-    } else {
-      addProperty({
-        title,
-        addressLine,
-        area,
-        city,
-        postcode,
-        propertyType,
-        bedrooms: propertyType === 'Studio' ? 0 : bedrooms,
-        bathrooms,
-        rentPcm,
-        depositWeeks: 5,
-        furnishing,
-        epcRating,
-        councilTaxBand,
-        availableFrom,
-        minTermMonths: 12,
-        imageUrl,
-        description,
-        features,
-        listingAgentId: activeAgentId,
-        sharingScope,
-        selectedPartnerIds,
-        sharingPermissionGranted: effectivePermission,
-        proposedSplitListing: splitListing,
-        proposedSplitIntroducing: splitIntroducing,
-        publicListed,
-        landlordProtectedNote,
-      });
+    } finally {
+      setSaving(false);
     }
-    onClose();
   };
 
   return (
@@ -245,7 +312,7 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
 
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Street Address (Public Line)
+                  Street Address (Public Line · First-to-List Priority)
                 </label>
                 <input
                   type="text"
@@ -254,6 +321,15 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
                   required
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
                 />
+                {duplicateUnit && (
+                  <p className="mt-1.5 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-3 py-2">
+                    Duplicate unit detected ({duplicateUnit.reference} ·{' '}
+                    {agents[duplicateUnit.listingAgentId]?.agencyName ??
+                      duplicateUnit.listingAgentId}
+                    ). Repeated listings are blocked—the first uploader keeps
+                    their unit in the system.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -362,14 +438,19 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Monthly Rent (£ PCM)
+                  Monthly Rent (£ PCM · Max £7,500)
                 </label>
                 <input
                   type="number"
                   min={500}
+                  max={MAX_ADVERTISED_RENT_PCM}
                   step={50}
                   value={rentPcm}
-                  onChange={(e) => setRentPcm(Number(e.target.value))}
+                  onChange={(e) =>
+                    setRentPcm(
+                      Math.min(Number(e.target.value), MAX_ADVERTISED_RENT_PCM)
+                    )
+                  }
                   required
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
                 />
@@ -480,8 +561,8 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
                       }}
                       className={`px-3 py-2.5 text-xs font-semibold rounded-lg border text-left transition-colors ${
                         active
-                          ? 'border-[#1B365D] bg-[#1B365D]/5 text-[#1B365D]'
-                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                          ? 'border-pink-600 bg-purple-50 text-purple-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-purple-300'
                       }`}
                     >
                       {scope}
@@ -491,8 +572,8 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
               )}
             </div>
 
-            {sharingScope !== 'Private' && (
-              <div className="space-y-3 bg-slate-50 border border-slate-200 rounded-lg p-4">
+            <div className="space-y-3 bg-purple-50/50 border border-purple-200 rounded-lg p-4">
+              {sharingScope !== 'Private' && (
                 <label className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
@@ -500,7 +581,7 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
                     onChange={(e) =>
                       setSharingPermissionGranted(e.target.checked)
                     }
-                    className="mt-0.5 rounded border-slate-300"
+                    className="mt-0.5 rounded border-purple-300 accent-pink-600"
                   />
                   <span>
                     <strong className="font-semibold text-slate-900">
@@ -511,59 +592,73 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
                     sole landlord representation.
                   </span>
                 </label>
+              )}
 
-                {sharingScope === 'Selected Partners' && (
-                  <div className="pt-2 border-t border-slate-200">
-                    <p className="text-xs font-semibold text-slate-700 mb-2">
-                      Select Permitted Partner Agencies:
-                    </p>
-                    <div className="flex flex-wrap gap-3">
-                      {otherAgents.map((partnerId) => (
-                        <label
-                          key={partnerId}
-                          className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selectedPartnerIds.includes(partnerId)}
-                            onChange={() => togglePartner(partnerId)}
-                            className="rounded border-slate-300"
-                          />
-                          <span>
-                            {agents[partnerId].code} · {agents[partnerId].agencyName}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
+              {sharingScope === 'Selected Partners' && (
+                <div className="pt-2 border-t border-purple-200">
+                  <p className="text-xs font-semibold text-slate-700 mb-2">
+                    Select Permitted Partner Agencies:
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    {otherAgents.map((partnerId) => (
+                      <label
+                        key={partnerId}
+                        className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedPartnerIds.includes(partnerId)}
+                          onChange={() => togglePartner(partnerId)}
+                          className="rounded border-purple-300 accent-pink-600"
+                        />
+                        <span>
+                          {agents[partnerId].code} ·{' '}
+                          {agents[partnerId].agencyName}
+                        </span>
+                      </label>
+                    ))}
                   </div>
-                )}
-
-                <div className="pt-2 border-t border-slate-200">
-                  <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
-                    <span>Proposed Commission Split</span>
-                    <span className="font-mono tabular-nums text-slate-900">
-                      {splitListing}% Listing / {splitIntroducing}% Introducing
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={30}
-                    max={70}
-                    step={5}
-                    value={splitListing}
-                    onChange={(e) => setSplitListing(Number(e.target.value))}
-                    className="w-full accent-[#1B365D]"
-                  />
                 </div>
+              )}
+
+              <div
+                className={
+                  sharingScope !== 'Private'
+                    ? 'pt-2 border-t border-purple-200 space-y-2.5'
+                    : 'space-y-2.5'
+                }
+              >
+                <p className="text-xs font-semibold text-purple-950">
+                  Partner Commission Offered ({splitIntroducing}% Introducing
+                  Partner)
+                </p>
+                <CommissionSplitBar
+                  listingPercent={splitListing}
+                  introducingPercent={splitIntroducing}
+                  estimatedTotalFee={calculateAnnualisedCommissionEstimate(
+                    rentPcm,
+                    100
+                  )}
+                  theme="purple"
+                />
+                <input
+                  type="range"
+                  min={30}
+                  max={70}
+                  step={5}
+                  value={splitListing}
+                  onChange={(e) => setSplitListing(Number(e.target.value))}
+                  className="w-full accent-pink-600"
+                />
               </div>
-            )}
+            </div>
 
             <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={publicListed}
                 onChange={(e) => setPublicListed(e.target.checked)}
-                className="rounded border-slate-300"
+                className="rounded border-purple-300 accent-pink-600"
               />
               <span>Publish property on the Public Tenant Website</span>
             </label>
@@ -582,6 +677,12 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
             </div>
           </div>
 
+          {submitError && (
+            <div className="bg-rose-50 border border-rose-200 rounded-lg px-3.5 py-2.5 text-xs text-rose-800">
+              {submitError}
+            </div>
+          )}
+
           <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
             <button
               type="button"
@@ -592,9 +693,14 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-semibold text-white bg-[#1B365D] rounded-lg hover:bg-[#142947]"
+              disabled={saving}
+              className="px-5 py-2 text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-pink-600 rounded-lg hover:from-purple-700 hover:to-pink-700 disabled:opacity-60"
             >
-              {existingListing ? 'Save Listing Changes' : 'Publish Listing'}
+              {saving
+                ? 'Saving...'
+                : existingListing
+                ? 'Save Listing Changes'
+                : 'Publish Listing'}
             </button>
           </div>
         </form>

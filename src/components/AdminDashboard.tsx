@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { RotateCcw, ShieldCheck } from 'lucide-react';
+import { Lock, RotateCcw, ShieldCheck } from 'lucide-react';
 import { useNetwork } from '../context/NetworkContext';
 import { AdminAgentStatus, AdminListingStatus, AgentId } from '../types';
+import { AgentMonogram } from './AgentMonogram';
 import { formatCurrencyPcm, formatTimestampUK } from '../utils/format';
 
 export const AdminDashboard: React.FC = () => {
@@ -15,6 +16,9 @@ export const AdminDashboard: React.FC = () => {
     setAppArea,
     setActiveAgentId,
     setAgentSection,
+    firebaseUser,
+    isAdminUser,
+    signInWithGoogle,
   } = useNetwork();
 
   const [tab, setTab] = useState<'agents' | 'listings' | 'collaborations'>(
@@ -24,88 +28,93 @@ export const AdminDashboard: React.FC = () => {
   const agentList = Object.values(agents);
 
   return (
-    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
+    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#1B365D]">
+          <div className="flex items-center gap-2 text-xs font-semibold text-blue-700">
             <ShieldCheck className="w-4 h-4" />
-            <span>Demonstration Network Governance</span>
+            <span>
+              Network Governance &amp; Compliance Review
+              {isAdminUser ? ' · Admin Verified' : ''}
+            </span>
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900 mt-1">
             Admin Review Dashboard
           </h1>
-          <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-            Review participating independent letting agencies, verify property
-            sharing permissions, and audit non-exclusive tenant introductions.
-          </p>
         </div>
 
-        <button
-          type="button"
-          onClick={resetDemoData}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 self-start"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>Reset Demo State</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          {!firebaseUser && (
+            <button
+              type="button"
+              onClick={() => void signInWithGoogle()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#163A6B] rounded-lg hover:bg-[#102B4E]"
+            >
+              <span>Admin Sign In</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={resetDemoData}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset Demo State</span>
+          </button>
+        </div>
       </div>
 
       {/* 4-column Admin Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs text-slate-500">Participating Agencies</p>
-          <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums mt-2">
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <p className="text-xs text-slate-500">Agencies</p>
+          <p className="font-mono text-2xl font-semibold text-blue-700 tabular-nums mt-1">
             {agentList.length}
           </p>
-          <p className="text-xs text-slate-600 mt-1">
+          <p className="text-[11px] text-slate-500 mt-1">
             {agentList.filter((a) => a.status === 'Approved').length} approved
-            members
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs text-slate-500">Network Listings</p>
-          <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums mt-2">
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <p className="text-xs text-slate-500">Listings</p>
+          <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums mt-1">
             {properties.length}
           </p>
-          <p className="text-xs text-slate-600 mt-1">
-            {properties.filter((p) => p.adminStatus === 'Verified').length}{' '}
-            verified ·{' '}
+          <p className="text-[11px] text-slate-500 mt-1">
             {properties.filter((p) => p.sharingPermissionGranted).length} shared
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs text-slate-500">Logged Introductions</p>
-          <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums mt-2">
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <p className="text-xs text-slate-500">Introductions</p>
+          <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums mt-1">
             {introductions.length}
           </p>
-          <p className="text-xs text-slate-600 mt-1">
+          <p className="text-[11px] text-slate-500 mt-1">
             {
               introductions.filter((i) => i.commissionStatus === 'Agreed')
                 .length
             }{' '}
-            commission splits agreed
+            splits agreed
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs text-slate-500">Privacy Compliance</p>
-          <p className="font-mono text-2xl font-semibold text-[#15803D] tabular-nums mt-2">
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <p className="text-xs text-slate-500">Privacy Shield</p>
+          <p className="font-mono text-2xl font-semibold text-emerald-700 tabular-nums mt-1">
             100%
           </p>
-          <p className="text-xs text-slate-600 mt-1">
-            Zero landlord/tenant PII exposed
-          </p>
+          <p className="text-[11px] text-slate-500 mt-1">No PII exposed</p>
         </div>
       </div>
 
       {/* Section Tabs */}
-      <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg w-fit">
+      <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg w-fit max-w-full overflow-x-auto no-scrollbar">
         <button
           type="button"
           onClick={() => setTab('agents')}
-          className={`px-4 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+          className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
             tab === 'agents'
               ? 'bg-white text-slate-900 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
@@ -116,27 +125,51 @@ export const AdminDashboard: React.FC = () => {
         <button
           type="button"
           onClick={() => setTab('listings')}
-          className={`px-4 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+          className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
             tab === 'listings'
               ? 'bg-white text-slate-900 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          Property Listings ({properties.length})
+          Listings ({properties.length})
         </button>
         <button
           type="button"
           onClick={() => setTab('collaborations')}
-          className={`px-4 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+          className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
             tab === 'collaborations'
               ? 'bg-white text-slate-900 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          Introductions Audit ({introductions.length})
+          Introductions ({introductions.length})
         </button>
       </div>
 
+      {!firebaseUser ? (
+        <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-blue-50 text-blue-700 mx-auto flex items-center justify-center">
+            <Lock className="w-5 h-5" />
+          </div>
+          <div className="max-w-md mx-auto space-y-1.5">
+            <h2 className="font-display text-xl font-semibold text-slate-900">
+              Sign In to View Agencies &amp; Agent Directory
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Agent names, agency profiles, and partner introductions are
+              protected and only visible after authentication.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void signInWithGoogle()}
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#163A6B] rounded-lg hover:bg-[#102B4E]"
+          >
+            <span>Sign In with Google</span>
+          </button>
+        </div>
+      ) : (
+        <>
       {/* Tab 1: Agencies Review */}
       {tab === 'agents' && (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -144,11 +177,10 @@ export const AdminDashboard: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                  <th className="py-3 px-4">Agent / Membership</th>
-                  <th className="py-3 px-4">Agency &amp; Lead</th>
+                  <th className="py-3 px-4">Agent</th>
+                  <th className="py-3 px-4">Agency &amp; Legal</th>
                   <th className="py-3 px-4">Coverage</th>
                   <th className="py-3 px-4">Listings</th>
-                  <th className="py-3 px-4">Charter</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4 text-right">Review Action</th>
                 </tr>
@@ -158,15 +190,26 @@ export const AdminDashboard: React.FC = () => {
                   const count = properties.filter(
                     (p) => p.listingAgentId === ag.id
                   ).length;
+                  const canModifyStatus = !ag.isRegisteredAccount || isAdminUser;
                   return (
                     <tr key={ag.id} className="hover:bg-slate-50/70">
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <p className="text-xs font-semibold text-slate-900">
-                          {ag.code}
-                        </p>
-                        <p className="font-mono text-[11px] text-slate-500">
-                          {ag.membershipNo}
-                        </p>
+                        <div className="flex items-center gap-2.5">
+                          <AgentMonogram agentId={ag.id} label={ag.agencyName} />
+                          <div>
+                            <p className="text-xs font-semibold text-slate-900">
+                              {ag.code}{' '}
+                              {ag.isRegisteredAccount && (
+                                <span className="ml-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                                  Registered
+                                </span>
+                              )}
+                            </p>
+                            <p className="font-mono text-[11px] text-slate-500">
+                              {ag.membershipNo}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="py-3.5 px-4">
                         <p className="text-xs font-semibold text-slate-900">
@@ -177,7 +220,10 @@ export const AdminDashboard: React.FC = () => {
                         </p>
                       </td>
                       <td className="py-3.5 px-4 text-xs text-slate-600">
-                        <p>{ag.region}</p>
+                        <p>
+                          {ag.region}
+                          {ag.countryCode ? ` (${ag.countryCode})` : ''}
+                        </p>
                         <p className="font-mono text-[11px] text-slate-500">
                           {ag.postcodeCoverage}
                         </p>
@@ -185,17 +231,14 @@ export const AdminDashboard: React.FC = () => {
                       <td className="py-3.5 px-4 font-mono text-xs text-slate-900 tabular-nums">
                         {count}
                       </td>
-                      <td className="py-3.5 px-4 text-xs text-[#15803D] font-medium">
-                        {ag.landlordCharterAccepted ? 'Accepted' : 'Pending'}
-                      </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <span
                           className={`text-xs font-semibold ${
                             ag.status === 'Approved'
-                              ? 'text-[#15803D]'
+                              ? 'text-emerald-700'
                               : ag.status === 'Under Review'
                               ? 'text-amber-700'
-                              : 'text-red-700'
+                              : 'text-rose-700'
                           }`}
                         >
                           {ag.status}
@@ -205,13 +248,14 @@ export const AdminDashboard: React.FC = () => {
                         <select
                           aria-label={`Set status for ${ag.agencyName}`}
                           value={ag.status}
+                          disabled={!canModifyStatus}
                           onChange={(e) =>
-                            adminUpdateAgentStatus(
+                            void adminUpdateAgentStatus(
                               ag.id as AgentId,
                               e.target.value as AdminAgentStatus
                             )
                           }
-                          className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                          className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white disabled:opacity-50"
                         >
                           <option value="Approved">Approved</option>
                           <option value="Under Review">Under Review</option>
@@ -224,9 +268,9 @@ export const AdminDashboard: React.FC = () => {
                             setAppArea('agent');
                             setAgentSection('dashboard');
                           }}
-                          className="px-2.5 py-1.5 text-xs font-semibold text-[#1B365D] bg-slate-100 rounded-lg hover:bg-slate-200"
+                          className="px-2.5 py-1.5 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700"
                         >
-                          Impersonate
+                          Open Portal
                         </button>
                       </td>
                     </tr>
@@ -257,6 +301,7 @@ export const AdminDashboard: React.FC = () => {
               <tbody className="divide-y divide-slate-100 text-sm">
                 {properties.map((prop) => {
                   const owner = agents[prop.listingAgentId];
+                  const canModifyListing = !prop.isCloudPersisted || isAdminUser;
                   return (
                     <tr key={prop.id} className="hover:bg-slate-50/70">
                       <td className="py-3.5 px-4 font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
@@ -272,16 +317,16 @@ export const AdminDashboard: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4 text-xs text-slate-700">
                         <span className="font-semibold text-slate-900">
-                          {owner.code}
+                          {owner?.code ?? prop.listingAgentId}
                         </span>{' '}
-                        · {owner.agencyName}
+                        · {owner?.agencyName ?? 'Registered Partner'}
                       </td>
                       <td className="py-3.5 px-4 text-xs text-slate-700">
                         {prop.sharingScope} (
                         {prop.sharingPermissionGranted ? 'Permitted' : 'Locked'})
                       </td>
                       <td className="py-3.5 px-4 text-xs text-slate-600">
-                        {prop.publicListed && prop.adminStatus !== 'Flagged'
+                        {prop.publicListed && prop.adminStatus === 'Verified'
                           ? 'Visible'
                           : 'Hidden'}
                       </td>
@@ -302,13 +347,14 @@ export const AdminDashboard: React.FC = () => {
                         <select
                           aria-label={`Review status for ${prop.reference}`}
                           value={prop.adminStatus}
+                          disabled={!canModifyListing}
                           onChange={(e) =>
-                            adminUpdateListingStatus(
+                            void adminUpdateListingStatus(
                               prop.id,
                               e.target.value as AdminListingStatus
                             )
                           }
-                          className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                          className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white disabled:opacity-50"
                         >
                           <option value="Verified">Verified</option>
                           <option value="Pending Review">Pending Review</option>
@@ -355,12 +401,12 @@ export const AdminDashboard: React.FC = () => {
                         {prop?.reference} · {prop?.addressLine}
                       </td>
                       <td className="py-3.5 px-4 text-xs text-slate-700">
-                        {agents[intro.listingAgentId].code} (
-                        {agents[intro.listingAgentId].agencyName})
+                        {agents[intro.listingAgentId]?.code ?? intro.listingAgentId} (
+                        {agents[intro.listingAgentId]?.agencyName ?? 'Lead Agency'})
                       </td>
                       <td className="py-3.5 px-4 text-xs text-slate-700">
-                        {agents[intro.introducingAgentId].code} (
-                        {agents[intro.introducingAgentId].agencyName})
+                        {agents[intro.introducingAgentId]?.code ?? intro.introducingAgentId} (
+                        {agents[intro.introducingAgentId]?.agencyName ?? 'Partner Agency'})
                       </td>
                       <td className="py-3.5 px-4 font-mono text-xs tabular-nums">
                         <span className="font-semibold text-slate-900">
@@ -386,6 +432,8 @@ export const AdminDashboard: React.FC = () => {
             </table>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

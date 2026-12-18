@@ -1,6 +1,8 @@
 import React from 'react';
-import { ArrowRight, Check, Handshake, Lock } from 'lucide-react';
+import { ArrowRight, Check, Handshake, Lock, X } from 'lucide-react';
 import { useNetwork } from '../../context/NetworkContext';
+import { AgentMonogram } from '../AgentMonogram';
+import { CommissionSplitBar } from '../CommissionSplitBar';
 import {
   calculateAnnualisedCommissionEstimate,
   formatCurrency,
@@ -22,7 +24,6 @@ export const AgentDashboardView: React.FC = () => {
   } = useNetwork();
 
   const currentAgent = agents[activeAgentId];
-
   const myListings = properties.filter((p) => p.listingAgentId === activeAgentId);
   const sharedByOthers = properties.filter(
     (p) =>
@@ -39,7 +40,7 @@ export const AgentDashboardView: React.FC = () => {
       i.introducingAgentId === activeAgentId
   );
 
-  const pendingApprovalsForMe = introductions.filter(
+  const pendingApprovals = introductions.filter(
     (i) =>
       i.listingAgentId === activeAgentId && i.commissionStatus === 'Proposed'
   );
@@ -57,151 +58,122 @@ export const AgentDashboardView: React.FC = () => {
     : undefined;
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium text-slate-500">
-            {currentAgent.code} · {currentAgent.membershipNo}
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900 mt-1">
-            {currentAgent.agencyName}
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Signed in as {currentAgent.agentName} ({currentAgent.roleTitle}) ·{' '}
-            {currentAgent.region}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setAgentSection('network-search')}
-            className="px-4 py-2 text-xs font-semibold text-white bg-[#1B365D] rounded-lg hover:bg-[#142947] transition-colors"
-          >
-            Search Shared Network
-          </button>
-          <button
-            type="button"
-            onClick={() => setAgentSection('my-listings')}
-            className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
-          >
-            Manage My Listings
-          </button>
+    <div className="space-y-6">
+      {/* Compact Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <AgentMonogram agentId={activeAgentId} size="md" />
+          <div>
+            <h1 className="font-display text-2xl font-semibold text-[#3B0764]">
+              {currentAgent.agencyName}
+            </h1>
+            <p className="text-xs text-slate-600">
+              {currentAgent.code} · {currentAgent.agentName} ·{' '}
+              {currentAgent.region}
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* 4-column KPI Strip */}
+      {/* Colour-Coded 4-Metric Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs text-slate-500">My Agency Listings</p>
-          <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums mt-2">
+        <button
+          type="button"
+          onClick={() => setAgentSection('my-listings')}
+          className="text-left bg-white border border-purple-200 rounded-xl p-4 hover:border-pink-400 transition-colors shadow-xs"
+        >
+          <p className="text-xs text-slate-500">My Listings</p>
+          <p className="font-mono text-2xl font-semibold text-purple-700 tabular-nums mt-1">
             {myListings.length}
           </p>
-          <p className="text-xs text-slate-600 mt-1">
+          <p className="text-[11px] text-slate-500 mt-1">
             {myListings.filter((l) => l.sharingPermissionGranted).length} shared
-            on network
           </p>
-        </div>
+        </button>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs text-slate-500">Partner Properties Available</p>
-          <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums mt-2">
+        <button
+          type="button"
+          onClick={() => setAgentSection('network-search')}
+          className="text-left bg-white border border-purple-200 rounded-xl p-4 hover:border-pink-400 transition-colors shadow-xs"
+        >
+          <p className="text-xs text-slate-500">Network Available</p>
+          <p className="font-mono text-2xl font-semibold text-pink-600 tabular-nums mt-1">
             {sharedByOthers.length}
           </p>
-          <p className="text-xs text-slate-600 mt-1">
-            Open for tenant introductions
-          </p>
-        </div>
+          <p className="text-[11px] text-slate-500 mt-1">Ready for intro</p>
+        </button>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs text-slate-500">Active Introductions</p>
-          <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums mt-2">
+        <button
+          type="button"
+          onClick={() => setAgentSection('introductions')}
+          className="text-left bg-white border border-purple-200 rounded-xl p-4 hover:border-pink-400 transition-colors shadow-xs"
+        >
+          <p className="text-xs text-slate-500">Collaborations</p>
+          <p className="font-mono text-2xl font-semibold text-[#3B0764] tabular-nums mt-1">
             {myCollaborations.length}
           </p>
-          <p className="text-xs text-slate-600 mt-1">
-            {
-              myCollaborations.filter((c) => c.commissionStatus === 'Agreed')
-                .length
-            }{' '}
-            commission splits agreed
+          <p className="text-[11px] text-slate-500 mt-1">
+            {pendingApprovals.length} pending split
           </p>
-        </div>
+        </button>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <button
+          type="button"
+          onClick={() => setAgentSection('viewings')}
+          className="text-left bg-white border border-purple-200 rounded-xl p-4 hover:border-pink-400 transition-colors shadow-xs"
+        >
           <p className="text-xs text-slate-500">Upcoming Viewings</p>
-          <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums mt-2">
+          <p className="font-mono text-2xl font-semibold text-[#3B0764] tabular-nums mt-1">
             {upcomingViewings.length}
           </p>
-          <p className="text-xs text-slate-600 mt-1">
-            Direct &amp; partner-accompanied
-          </p>
-        </div>
+          <p className="text-[11px] text-slate-500 mt-1">Open calendar</p>
+        </button>
       </div>
 
-      {/* Pending Commission Confirmations */}
-      {pendingApprovalsForMe.length > 0 && (
-        <section className="bg-white border border-amber-300 rounded-xl p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h2 className="font-sans text-sm font-semibold text-slate-900">
-                Action Required: Commission Split Agreements Pending Your
-                Confirmation
-              </h2>
-              <p className="text-xs text-slate-600 mt-0.5">
-                Non-exclusive rules require listing agent confirmation before
-                partner viewings or offers proceed.
-              </p>
-            </div>
-            <span className="font-mono text-xs font-semibold text-amber-800">
-              {pendingApprovalsForMe.length} Pending
-            </span>
+      {/* Action Inbox (1-Click Approvals) */}
+      {pendingApprovals.length > 0 && (
+        <section className="bg-pink-50/70 border border-pink-300 rounded-xl p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-sans text-sm font-semibold text-[#500724]">
+              Pending Commission Approvals ({pendingApprovals.length})
+            </h2>
           </div>
 
-          <div className="divide-y divide-slate-100">
-            {pendingApprovalsForMe.map((intro) => {
+          <div className="space-y-2.5">
+            {pendingApprovals.map((intro) => {
               const prop = properties.find((p) => p.id === intro.propertyId);
               const partner = agents[intro.introducingAgentId];
               return (
                 <div
                   key={intro.id}
-                  className="py-4 first:pt-2 last:pb-0 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                  className="bg-white border border-pink-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
                 >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span className="font-mono font-semibold text-slate-900">
-                        {intro.anonymisedTenantRef}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        Introduced by {partner.code} ({partner.agencyName})
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono">
-                        {formatTimestampUK(intro.introducedAt)}
-                      </span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <AgentMonogram agentId={intro.introducingAgentId} />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-900 truncate">
+                        {prop?.addressLine} · {intro.anonymisedTenantRef}
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        {partner.code} ({partner.agencyName}) ·{' '}
+                        <span className="font-mono font-semibold text-pink-700">
+                          {intro.splitListingPercent}/
+                          {intro.splitIntroducingPercent} split ({intro.splitIntroducingPercent}% partner)
+                        </span>
+                      </p>
                     </div>
-                    <p className="text-sm font-medium text-slate-900">
-                      {prop?.addressLine} ({prop ? formatCurrencyPcm(prop.rentPcm) : ''})
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      Proposed Split:{' '}
-                      <strong className="font-mono text-slate-900">
-                        {intro.splitListingPercent}% Listing /{' '}
-                        {intro.splitIntroducingPercent}% Introducing
-                      </strong>
-                    </p>
                   </div>
+
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() =>
                         respondToCommissionSplit(intro.id, 'Agreed', activeAgentId)
                       }
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#15803D] rounded-lg hover:bg-emerald-800"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-[#6B1385] to-[#BE185D] rounded-lg hover:opacity-95"
                     >
                       <Check className="w-3.5 h-3.5" />
-                      <span>Confirm Commission Split</span>
+                      <span>Approve Split</span>
                     </button>
                     <button
                       type="button"
@@ -212,9 +184,10 @@ export const AgentDashboardView: React.FC = () => {
                           activeAgentId
                         )
                       }
-                      className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200"
                     >
-                      Decline
+                      <X className="w-3.5 h-3.5" />
+                      <span>Decline</span>
                     </button>
                   </div>
                 </div>
@@ -224,151 +197,131 @@ export const AgentDashboardView: React.FC = () => {
         </section>
       )}
 
-      {/* Featured Demonstration Example: Agent A lists + Agent B introduces */}
+      {/* Visual Featured Collaboration (Agent A ↔ Agent B) */}
       {showcaseIntro && showcaseProperty && (
-        <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-100">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#1B365D]">
-                <Handshake className="w-4 h-4" />
-                <span>Featured Non-Exclusive Collaboration Example</span>
-              </div>
-              <h2 className="font-display text-xl font-semibold text-slate-900">
-                Agent A Lists Property · Agent B Introduces Tenant
+        <section className="bg-white border border-purple-200 rounded-xl p-5 space-y-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Handshake className="w-4 h-4 text-pink-600" />
+              <h2 className="font-sans text-sm font-semibold text-[#3B0764]">
+                Live Example: Agent A Lists · Agent B Introduces
               </h2>
             </div>
-            <div className="flex items-center gap-2">
+
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setActiveAgentId('agent-a')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md border ${
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
                   activeAgentId === 'agent-a'
-                    ? 'bg-[#1B365D] text-white border-[#1B365D]'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    ? 'bg-purple-700 text-white'
+                    : 'bg-purple-50 text-purple-900 hover:bg-purple-100'
                 }`}
               >
-                View as Agent A
+                Agent A
               </button>
               <button
                 type="button"
                 onClick={() => setActiveAgentId('agent-b')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md border ${
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
                   activeAgentId === 'agent-b'
-                    ? 'bg-[#1B365D] text-white border-[#1B365D]'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    ? 'bg-pink-600 text-white'
+                    : 'bg-purple-50 text-purple-900 hover:bg-purple-100'
                 }`}
               >
-                View as Agent B
+                Agent B
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
-            <div className="space-y-1.5">
-              <p className="text-xs text-slate-500">1. Listing Ownership</p>
-              <p className="font-semibold text-slate-900">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center bg-purple-50/50 border border-purple-200 rounded-xl p-4">
+            <div className="md:col-span-5 space-y-1">
+              <p className="font-mono text-xs text-slate-500">
+                {showcaseProperty.reference} · {showcaseIntro.anonymisedTenantRef}
+              </p>
+              <p className="text-sm font-semibold text-slate-900">
                 {showcaseProperty.addressLine}
               </p>
-              <p className="text-xs text-slate-600">
-                Listed by{' '}
-                <strong className="text-slate-900">
-                  Agent A ({agents['agent-a'].agencyName})
-                </strong>{' '}
-                · {formatCurrencyPcm(showcaseProperty.rentPcm)}
-              </p>
-              <p className="text-[11px] text-slate-500 flex items-center gap-1 pt-1">
-                <Lock className="w-3 h-3" />
-                <span>Landlord mandate remains exclusively with Agent A</span>
+              <p className="font-mono text-sm font-semibold text-purple-700 tabular-nums">
+                {formatCurrencyPcm(showcaseProperty.rentPcm)} ·{' '}
+                {showcaseIntro.stage}
               </p>
             </div>
 
-            <div className="space-y-1.5">
-              <p className="text-xs text-slate-500">
-                2. Timestamped Introduction
-              </p>
-              <p className="font-mono font-semibold text-slate-900">
-                {showcaseIntro.anonymisedTenantRef}
-              </p>
-              <p className="text-xs text-slate-600">
-                Introduced by{' '}
-                <strong className="text-slate-900">
-                  Agent B ({agents['agent-b'].agencyName})
-                </strong>
-              </p>
-              <p className="text-[11px] font-mono text-slate-500 pt-1">
-                Logged: {formatTimestampUK(showcaseIntro.introducedAt)}
-              </p>
+            <div className="md:col-span-4 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <AgentMonogram agentId="agent-a" />
+                  <span className="font-medium text-slate-800">Agent A</span>
+                  <span className="text-slate-400">↔</span>
+                  <AgentMonogram agentId="agent-b" />
+                  <span className="font-medium text-slate-800">Agent B</span>
+                </div>
+                <span className="font-mono text-[11px] font-semibold text-pink-700">
+                  {showcaseIntro.splitIntroducingPercent}% partner
+                </span>
+              </div>
+              <CommissionSplitBar
+                listingPercent={showcaseIntro.splitListingPercent}
+                introducingPercent={showcaseIntro.splitIntroducingPercent}
+                compact
+              />
             </div>
 
-            <div className="space-y-1.5">
-              <p className="text-xs text-slate-500">
-                3. Agreed Split &amp; Progression
-              </p>
-              <p className="font-mono font-semibold text-[#15803D] tabular-nums">
-                {showcaseIntro.splitListingPercent}% /{' '}
-                {showcaseIntro.splitIntroducingPercent}% ·{' '}
-                {showcaseIntro.commissionStatus}
-              </p>
-              <p className="text-xs text-slate-600">
-                Stage:{' '}
-                <strong className="text-slate-900">{showcaseIntro.stage}</strong>
-              </p>
-              <p className="text-[11px] text-slate-500 font-mono tabular-nums pt-1">
-                Est. partner fee share:{' '}
+            <div className="md:col-span-3 flex flex-col sm:items-end gap-2">
+              <span className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                Est. Share:{' '}
                 {formatCurrency(
                   calculateAnnualisedCommissionEstimate(
                     showcaseProperty.rentPcm,
                     showcaseIntro.splitIntroducingPercent
                   )
-                )}
-              </p>
+                )}{' '}
+                ea
+              </span>
+              <button
+                type="button"
+                onClick={() => setAgentSection('progression')}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-pink-700 hover:underline"
+              >
+                <span>Open Pipeline</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
             </div>
-          </div>
-
-          <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-slate-500">
-              {showcaseIntro.notes}
-            </p>
-            <button
-              type="button"
-              onClick={() => setAgentSection('progression')}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B365D] hover:underline whitespace-nowrap shrink-0"
-            >
-              <span>Open Progression Pipeline</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
           </div>
         </section>
       )}
 
-      {/* Recent Collaboration Ledger */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+      {/* Compact Recent Activity */}
+      <section className="bg-white border border-purple-200 rounded-xl p-5 space-y-3 shadow-xs">
         <div className="flex items-center justify-between">
-          <h2 className="font-sans text-base font-semibold text-slate-900">
-            Recent Network Activity
+          <h2 className="font-sans text-sm font-semibold text-[#3B0764]">
+            Recent Network Events
           </h2>
           <button
             type="button"
             onClick={() => setAgentSection('activity')}
-            className="text-xs font-semibold text-[#1B365D] hover:underline"
+            className="text-xs font-semibold text-pink-700 hover:underline"
           >
-            View Full History →
+            Full Log →
           </button>
         </div>
 
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-purple-100">
           {activity.slice(0, 4).map((ev) => (
             <div
               key={ev.id}
-              className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-4 text-xs"
             >
-              <div>
-                <p className="text-sm font-medium text-slate-900">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="font-mono text-[11px] font-semibold text-purple-700 shrink-0 w-20">
+                  {ev.category}
+                </span>
+                <span className="font-medium text-slate-900 truncate">
                   {ev.summary}
-                </p>
-                <p className="text-xs text-slate-600 mt-0.5">{ev.detail}</p>
+                </span>
               </div>
-              <span className="font-mono text-[11px] text-slate-500 whitespace-nowrap shrink-0 tabular-nums">
+              <span className="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">
                 {formatTimestampUK(ev.timestamp)}
               </span>
             </div>

@@ -6,6 +6,7 @@ import {
   TenantIntroduction,
   ViewingAppointment,
 } from '../types';
+import { Q_INVESTMENTS_PROPERTIES } from './qInvestmentsListings';
 
 export const INITIAL_AGENTS: Record<AgentId, AgentProfile> = {
   'agent-a': {
@@ -16,13 +17,13 @@ export const INITIAL_AGENTS: Record<AgentId, AgentProfile> = {
     roleTitle: 'Senior Lettings Partner',
     region: 'West & South West London',
     postcodeCoverage: 'SW7, SW3, SW4, W8',
-    membershipNo: 'MLS-UK-104',
+    membershipNo: 'MOLS-UK-104',
     accreditation: 'Propertymark ARLA (Demo)',
     defaultSplitListing: 50,
     defaultSplitIntroducing: 50,
     status: 'Approved',
     bio: 'Independent boutique lettings practice specialising in prime period conversions and family houses across Kensington and Clapham. Collaborates selectively on non-exclusive tenant introductions.',
-    partnerIds: ['agent-b', 'agent-c'],
+    partnerIds: ['agent-b', 'agent-c', 'agent-q'],
     landlordCharterAccepted: true,
   },
   'agent-b': {
@@ -33,13 +34,13 @@ export const INITIAL_AGENTS: Record<AgentId, AgentProfile> = {
     roleTitle: 'Lettings Director',
     region: 'South & North London, Manchester',
     postcodeCoverage: 'SE1, N1, SW4, M20',
-    membershipNo: 'MLS-UK-219',
+    membershipNo: 'MOLS-UK-219',
     accreditation: 'Safeagent Member (Demo)',
     defaultSplitListing: 50,
     defaultSplitIntroducing: 50,
     status: 'Approved',
     bio: 'Relocation-focused independent lettings agency placing vetted corporate and professional tenants across London and Greater Manchester.',
-    partnerIds: ['agent-a', 'agent-c'],
+    partnerIds: ['agent-a', 'agent-c', 'agent-q'],
     landlordCharterAccepted: true,
   },
   'agent-c': {
@@ -50,13 +51,30 @@ export const INITIAL_AGENTS: Record<AgentId, AgentProfile> = {
     roleTitle: 'Head of Residential Lettings',
     region: 'East London & Docklands',
     postcodeCoverage: 'E14, EC2A, E1',
-    membershipNo: 'MLS-UK-308',
+    membershipNo: 'MOLS-UK-308',
     accreditation: 'Propertymark ARLA (Demo)',
     defaultSplitListing: 50,
     defaultSplitIntroducing: 50,
     status: 'Approved',
     bio: 'Specialist Docklands and City fringe agency managing contemporary waterside apartments and warehouse studio conversions.',
-    partnerIds: ['agent-a', 'agent-b'],
+    partnerIds: ['agent-a', 'agent-b', 'agent-q'],
+    landlordCharterAccepted: true,
+  },
+  'agent-q': {
+    id: 'agent-q',
+    code: 'Agent Q',
+    agentName: 'Q Investments Lettings Desk',
+    agencyName: 'Q Investments International',
+    roleTitle: 'Participating Lettings Partner',
+    region: 'Central & West London, Canary Wharf',
+    postcodeCoverage: 'W2, SW3, SW7, SW11, E14, W6',
+    membershipNo: 'MOLS-UK-412',
+    accreditation: 'Authorised Partner Portfolio',
+    defaultSplitListing: 50,
+    defaultSplitIntroducing: 50,
+    status: 'Approved',
+    bio: 'London residential lettings agency specialising in prime central apartments, Paddington Basin waterside homes, Chelsea period conversions, and Canary Wharf residences.',
+    partnerIds: ['agent-a', 'agent-b', 'agent-c'],
     landlordCharterAccepted: true,
   },
 };
@@ -64,7 +82,7 @@ export const INITIAL_AGENTS: Record<AgentId, AgentProfile> = {
 export const INITIAL_PROPERTIES: PropertyListing[] = [
   {
     id: 'prop-1',
-    reference: 'MLS-SW7-204',
+    reference: 'MOLS-SW7-204',
     title: 'Georgian Conversion Two-Bedroom Apartment',
     addressLine: '24 Gloucester Road, South Kensington',
     area: 'South Kensington',
@@ -78,8 +96,7 @@ export const INITIAL_PROPERTIES: PropertyListing[] = [
     furnishing: 'Furnished',
     epcRating: 'B',
     councilTaxBand: 'Band F (RBKC)',
-    availableFrom: '15 Dec 2026',
-    minTermMonths: 12,
+    availableFrom: 'Available Now',
     imageUrl: '/src/assets/images/prop_kensington_apartment_1796307180008.jpg',
     description:
       'First-floor lateral apartment within a white stucco Georgian terrace minutes from South Kensington Underground. Features 3.4m ceiling heights, double-glazed sash windows, chevron oak parquet, and a bespoke kitchen.',
@@ -103,7 +120,7 @@ export const INITIAL_PROPERTIES: PropertyListing[] = [
   },
   {
     id: 'prop-2',
-    reference: 'MLS-SW4-118',
+    reference: 'MOLS-SW4-118',
     title: 'Victorian Terraced Four-Bedroom Family House',
     addressLine: '18 Abbeville Road, Clapham',
     area: 'Clapham',
@@ -117,8 +134,7 @@ export const INITIAL_PROPERTIES: PropertyListing[] = [
     furnishing: 'Unfurnished',
     epcRating: 'C',
     councilTaxBand: 'Band G (Lambeth)',
-    availableFrom: '04 Jan 2027',
-    minTermMonths: 12,
+    availableFrom: 'Available Now',
     imageUrl: '/src/assets/images/prop_clapham_house_1796307178861.jpg',
     description:
       'Substantial red-brick Victorian terraced house in the heart of Abbeville Village. Offers a double reception room with bay windows, extended kitchen-diner opening onto a 40ft south-facing garden, and four double bedrooms.',
@@ -142,7 +158,7 @@ export const INITIAL_PROPERTIES: PropertyListing[] = [
   },
   {
     id: 'prop-3',
-    reference: 'MLS-E14-412',
+    reference: 'MOLS-E14-412',
     title: 'Waterside Two-Bedroom Docklands Flat',
     addressLine: 'Flat 14B, Pan Peninsula West, Canary Wharf',
     area: 'Canary Wharf',
@@ -156,8 +172,7 @@ export const INITIAL_PROPERTIES: PropertyListing[] = [
     furnishing: 'Furnished',
     epcRating: 'B',
     councilTaxBand: 'Band F (Tower Hamlets)',
-    availableFrom: '10 Dec 2026',
-    minTermMonths: 12,
+    availableFrom: 'Available Now',
     imageUrl: '/src/assets/images/prop_canary_wharf_flat_1796307178849.jpg',
     description:
       'Bright 14th-floor waterside flat overlooking South Dock with wraparound floor-to-ceiling glazing, private balcony, 24-hour concierge, and residents gymnasium access.',
@@ -181,7 +196,7 @@ export const INITIAL_PROPERTIES: PropertyListing[] = [
   },
   {
     id: 'prop-4',
-    reference: 'MLS-N1-309',
+    reference: 'MOLS-N1-309',
     title: 'Split-Level Georgian Garden Maisonette',
     addressLine: '9 Canonbury Square, Islington',
     area: 'Islington',
@@ -195,8 +210,7 @@ export const INITIAL_PROPERTIES: PropertyListing[] = [
     furnishing: 'Part-Furnished',
     epcRating: 'C',
     councilTaxBand: 'Band E (Islington)',
-    availableFrom: '20 Dec 2026',
-    minTermMonths: 12,
+    availableFrom: 'Available Now',
     imageUrl: '/src/assets/images/prop_islington_maisonette_1796307179556.jpg',
     description:
       'Charming split-level period maisonette with private street entrance and tall French doors leading directly into a walled courtyard garden. Bespoke joinery and wood-burning stove.',
@@ -220,7 +234,7 @@ export const INITIAL_PROPERTIES: PropertyListing[] = [
   },
   {
     id: 'prop-5',
-    reference: 'MLS-EC2A-091',
+    reference: 'MOLS-EC2A-091',
     title: 'Crittall-Window Warehouse Studio Loft',
     addressLine: 'Unit 6, Curtain Road Warehouse, Shoreditch',
     area: 'Shoreditch',
@@ -234,8 +248,7 @@ export const INITIAL_PROPERTIES: PropertyListing[] = [
     furnishing: 'Furnished',
     epcRating: 'B',
     councilTaxBand: 'Band C (Hackney)',
-    availableFrom: '12 Dec 2026',
-    minTermMonths: 6,
+    availableFrom: 'Available Now',
     imageUrl: '/src/assets/images/prop_shoreditch_studio_1796307178813.jpg',
     description:
       'Former Victorian printworks studio featuring full-width steel Crittall windows, exposed London stock brick, recessed oak sleeping alcove, and secure cycle storage.',
@@ -259,7 +272,7 @@ export const INITIAL_PROPERTIES: PropertyListing[] = [
   },
   {
     id: 'prop-6',
-    reference: 'MLS-M20-514',
+    reference: 'MOLS-M20-514',
     title: 'Modern Brick Three-Bedroom Townhouse',
     addressLine: '12 Barlow Moor Road, West Didsbury',
     area: 'West Didsbury',
@@ -273,8 +286,7 @@ export const INITIAL_PROPERTIES: PropertyListing[] = [
     furnishing: 'Unfurnished',
     epcRating: 'B',
     councilTaxBand: 'Band E (Manchester)',
-    availableFrom: '02 Jan 2027',
-    minTermMonths: 12,
+    availableFrom: 'Available Now',
     imageUrl: '/src/assets/images/prop_didsbury_townhouse_1796307179118.jpg',
     description:
       'Smart Georgian-style brick townhouse in leafy West Didsbury with private driveway parking, stone portico entrance, landscaped rear garden, and easy Metrolink access.',
@@ -296,6 +308,7 @@ export const INITIAL_PROPERTIES: PropertyListing[] = [
       'Private Landlord Instruction Ref: LND-M20-34 (Open for verified partner introductions; 55/45 split confirmed with landlord).',
     createdAt: '2026-11-30T08:50:00Z',
   },
+  ...Q_INVESTMENTS_PROPERTIES,
 ];
 
 export const INITIAL_INTRODUCTIONS: TenantIntroduction[] = [
@@ -306,7 +319,7 @@ export const INITIAL_INTRODUCTIONS: TenantIntroduction[] = [
     introducingAgentId: 'agent-b',
     anonymisedTenantRef: 'TEN-8412',
     tenantProfileSummary:
-      'Relocating corporate couple (Finance & Architecture) · Combined verified income £142k · 12-month AST · No pets',
+      'Relocating corporate couple (Finance & Architecture) · Combined verified income £142k · Assured periodic tenancy · No pets',
     introducedAt: '2026-12-01T14:22:18Z',
     splitListingPercent: 50,
     splitIntroducingPercent: 50,
@@ -325,7 +338,7 @@ export const INITIAL_INTRODUCTIONS: TenantIntroduction[] = [
     introducingAgentId: 'agent-c',
     anonymisedTenantRef: 'TEN-9104',
     tenantProfileSummary:
-      'Medical consultant family · 24-month AST sought · Clean UK credit & landlord references ready',
+      'Medical consultant family · Assured periodic tenancy (long-term intention) · Clean UK credit & landlord references ready',
     introducedAt: '2026-12-02T10:15:42Z',
     splitListingPercent: 60,
     splitIntroducingPercent: 40,
@@ -414,7 +427,7 @@ export const INITIAL_ACTIVITY: ActivityEvent[] = [
     category: 'Introduction',
     summary: 'Tenant introduction TEN-8412 timestamped by Agent B',
     detail:
-      'Borough & Southwark Lettings introduced anonymised tenant TEN-8412 to Agent A listing MLS-SW7-204 without landlord contact exposure.',
+      'Borough & Southwark Lettings introduced anonymised tenant TEN-8412 to Agent A listing MOLS-SW7-204 without landlord contact exposure.',
   },
   {
     id: 'act-5',
@@ -434,6 +447,6 @@ export const INITIAL_ACTIVITY: ActivityEvent[] = [
     category: 'Listing',
     summary: '24 Gloucester Road published to Open Network',
     detail:
-      'Cavendish & Moore published MLS-SW7-204 with sharing permission enabled and 50/50 standard split.',
+      'Cavendish & Moore published MOLS-SW7-204 with sharing permission enabled and 50/50 standard split.',
   },
 ];

@@ -1,4 +1,4 @@
-export type AgentId = 'agent-a' | 'agent-b' | 'agent-c';
+export type AgentId = string;
 
 export type PropertyType = 'House' | 'Flat' | 'Apartment' | 'Studio' | 'Maisonette';
 
@@ -10,6 +10,10 @@ export type AdminListingStatus = 'Verified' | 'Pending Review' | 'Flagged';
 
 export type CommissionAgreementStatus = 'Proposed' | 'Agreed' | 'Declined';
 
+export type AgencyJurisdictionType = 'UK' | 'International';
+
+export type AccountRole = 'agent' | 'property_manager' | 'landlord';
+
 export type ProgressionStage =
   | 'Introduction Logged'
   | 'Viewing Completed'
@@ -19,24 +23,84 @@ export type ProgressionStage =
 
 export interface AgentProfile {
   id: AgentId;
+  ownerUid?: string;
+  isRegisteredAccount?: boolean;
   code: string;
   agentName: string;
   agencyName: string;
+  legalEntityName?: string;
   roleTitle: string;
+  jurisdictionType?: AgencyJurisdictionType;
+  accountRole?: AccountRole;
+  countryCode?: string;
+  countryName?: string;
   region: string;
   postcodeCoverage: string;
+  companyRegNumber?: string;
   membershipNo: string;
   accreditation: string;
+  redressScheme?: string;
+  redressNumber?: string;
+  cmpScheme?: string;
+  cmpNumber?: string;
+  icoNumber?: string;
+  internationalLicenseNo?: string;
+  canListUkDirectly?: boolean;
   defaultSplitListing: number;
   defaultSplitIntroducing: number;
   status: AdminAgentStatus;
   bio: string;
   partnerIds: AgentId[];
   landlordCharterAccepted: boolean;
+  rentersActAccepted?: boolean;
+  gdprAmlAccepted?: boolean;
+}
+
+export interface AgentPrivateProfile {
+  ownerUid: string;
+  contactEmail: string;
+  contactPhone: string;
+  registeredOfficeAddress: string;
+  complianceOfficerName: string;
+  amlChecksConfirmed: boolean;
+  acceptedTermsVersion: string;
+}
+
+export interface AgencyRegistrationInput {
+  agencyName: string;
+  legalEntityName: string;
+  agentName: string;
+  roleTitle: string;
+  jurisdictionType: AgencyJurisdictionType;
+  accountRole: AccountRole;
+  countryCode: string;
+  countryName: string;
+  region: string;
+  postcodeCoverage: string;
+  companyRegNumber: string;
+  redressScheme: string;
+  redressNumber: string;
+  cmpScheme: string;
+  cmpNumber: string;
+  icoNumber: string;
+  internationalLicenseNo: string;
+  hasUkRegulatedBranch: boolean;
+  defaultSplitListing: number;
+  bio: string;
+  contactEmail: string;
+  contactPhone: string;
+  registeredOfficeAddress: string;
+  complianceOfficerName: string;
+  landlordCharterAccepted: boolean;
+  rentersActAccepted: boolean;
+  gdprAmlAccepted: boolean;
+  amlChecksConfirmed: boolean;
 }
 
 export interface PropertyListing {
   id: string;
+  ownerUid?: string;
+  isCloudPersisted?: boolean;
   reference: string;
   title: string;
   addressLine: string;
@@ -52,7 +116,6 @@ export interface PropertyListing {
   epcRating: 'A' | 'B' | 'C' | 'D';
   councilTaxBand: string;
   availableFrom: string;
-  minTermMonths: number;
   imageUrl: string;
   description: string;
   features: string[];
@@ -66,6 +129,9 @@ export interface PropertyListing {
   adminStatus: AdminListingStatus;
   landlordProtectedNote: string;
   createdAt: string;
+  lat?: number;
+  lng?: number;
+  sourceUrl?: string;
 }
 
 export interface TenantIntroduction {
@@ -110,7 +176,7 @@ export interface ActivityEvent {
   detail: string;
 }
 
-export type AppArea = 'public' | 'agent' | 'admin' | 'rules';
+export type AppArea = 'public' | 'guides' | 'landlords' | 'agent' | 'admin' | 'rules' | 'regulations';
 
 export type AgentSection =
   | 'dashboard'

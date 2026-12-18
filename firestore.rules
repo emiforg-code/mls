@@ -1,0 +1,391 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: Hardened Global Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 2
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        (request.auth.token.email != null && request.auth.token.email.lower() == 'emiforg@gmail.com')
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidPartnerList(arr) {
+      return arr is list
+        && arr.size() <= 25
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 128));
+    }
+
+    function isValidFeaturesList(arr) {
+      return arr is list
+        && arr.size() <= 20
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 120));
+    }
+
+    // -------------------------------------------------------------------------
+    // Pillar 2: Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidAgency(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'code', 'agentName', 'agencyName', 'legalEntityName',
+          'roleTitle', 'jurisdictionType', 'accountRole', 'countryCode', 'countryName', 'region',
+          'postcodeCoverage', 'companyRegNumber', 'membershipNo', 'accreditation',
+          'redressScheme', 'redressNumber', 'cmpScheme', 'cmpNumber', 'icoNumber',
+          'internationalLicenseNo', 'canListUkDirectly', 'defaultSplitListing',
+          'defaultSplitIntroducing', 'status', 'bio', 'partnerIds',
+          'landlordCharterAccepted', 'rentersActAccepted', 'gdprAmlAccepted',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'code', 'agentName', 'agencyName', 'legalEntityName',
+          'roleTitle', 'jurisdictionType', 'accountRole', 'countryCode', 'countryName', 'region',
+          'postcodeCoverage', 'companyRegNumber', 'membershipNo', 'accreditation',
+          'redressScheme', 'redressNumber', 'cmpScheme', 'cmpNumber', 'icoNumber',
+          'internationalLicenseNo', 'canListUkDirectly', 'defaultSplitListing',
+          'defaultSplitIntroducing', 'status', 'bio', 'partnerIds',
+          'landlordCharterAccepted', 'rentersActAccepted', 'gdprAmlAccepted',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.id == data.ownerUid
+        && isValidStr(data.code, 2, 20)
+        && isValidStr(data.agentName, 2, 100)
+        && isValidStr(data.agencyName, 2, 120)
+        && isValidStr(data.legalEntityName, 2, 140)
+        && isValidStr(data.roleTitle, 2, 80)
+        && data.jurisdictionType in ['UK', 'International']
+        && data.accountRole in ['agent', 'property_manager', 'landlord']
+        && data.countryCode is string
+        && data.countryCode.size() >= 2
+        && data.countryCode.size() <= 3
+        && data.countryCode.matches('^[A-Z]{2,3}$')
+        && isValidStr(data.countryName, 2, 60)
+        && isValidStr(data.region, 2, 80)
+        && isValidStr(data.postcodeCoverage, 1, 100)
+        && isValidStr(data.companyRegNumber, 2, 60)
+        && isValidStr(data.membershipNo, 2, 60)
+        && isValidStr(data.accreditation, 2, 120)
+        && isValidStr(data.redressScheme, 2, 100)
+        && isValidStr(data.redressNumber, 0, 60)
+        && isValidStr(data.cmpScheme, 0, 80)
+        && isValidStr(data.cmpNumber, 0, 60)
+        && isValidStr(data.icoNumber, 0, 60)
+        && isValidStr(data.internationalLicenseNo, 0, 80)
+        && data.canListUkDirectly is bool
+        && data.defaultSplitListing is number
+        && data.defaultSplitIntroducing is number
+        && data.defaultSplitListing >= 30
+        && data.defaultSplitListing <= 70
+        && data.defaultSplitIntroducing >= 30
+        && data.defaultSplitIntroducing <= 70
+        && (data.defaultSplitListing + data.defaultSplitIntroducing) == 100
+        && data.status in ['Approved', 'Under Review', 'Suspended']
+        && isValidStr(data.bio, 0, 800)
+        && isValidPartnerList(data.partnerIds)
+        && data.landlordCharterAccepted == true
+        && data.rentersActAccepted == true
+        && data.gdprAmlAccepted == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgencyPrivate(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'contactEmail', 'contactPhone', 'registeredOfficeAddress',
+          'complianceOfficerName', 'amlChecksConfirmed', 'acceptedTermsVersion',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'contactEmail', 'contactPhone', 'registeredOfficeAddress',
+          'complianceOfficerName', 'amlChecksConfirmed', 'acceptedTermsVersion',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && isValidStr(data.contactEmail, 5, 160)
+        && isValidStr(data.contactPhone, 6, 40)
+        && isValidStr(data.registeredOfficeAddress, 5, 240)
+        && isValidStr(data.complianceOfficerName, 2, 100)
+        && data.amlChecksConfirmed == true
+        && isValidStr(data.acceptedTermsVersion, 2, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'reference', 'title', 'addressLine', 'area', 'city',
+          'postcode', 'propertyType', 'bedrooms', 'bathrooms', 'rentPcm',
+          'depositWeeks', 'furnishing', 'epcRating', 'councilTaxBand',
+          'availableFrom', 'imageUrl', 'description', 'features',
+          'listingAgentId', 'sharingScope', 'selectedPartnerIds',
+          'sharingPermissionGranted', 'proposedSplitListing',
+          'proposedSplitIntroducing', 'publicListed', 'adminStatus',
+          'landlordProtectedNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'reference', 'title', 'addressLine', 'area', 'city',
+          'postcode', 'propertyType', 'bedrooms', 'bathrooms', 'rentPcm',
+          'depositWeeks', 'furnishing', 'epcRating', 'councilTaxBand',
+          'availableFrom', 'imageUrl', 'description', 'features',
+          'listingAgentId', 'sharingScope', 'selectedPartnerIds',
+          'sharingPermissionGranted', 'proposedSplitListing',
+          'proposedSplitIntroducing', 'publicListed', 'adminStatus',
+          'landlordProtectedNote', 'lat', 'lng', 'sourceUrl',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && isValidId(data.listingAgentId)
+        && data.ownerUid == data.listingAgentId
+        && isValidStr(data.reference, 3, 40)
+        && isValidStr(data.title, 3, 140)
+        && isValidStr(data.addressLine, 3, 140)
+        && isValidStr(data.area, 2, 80)
+        && isValidStr(data.city, 2, 80)
+        && isValidStr(data.postcode, 2, 20)
+        && data.propertyType in ['House', 'Flat', 'Apartment', 'Studio', 'Maisonette']
+        && data.bedrooms is number && data.bedrooms >= 0 && data.bedrooms <= 20
+        && data.bathrooms is number && data.bathrooms >= 1 && data.bathrooms <= 15
+        // Hard statutory £7,500 pcm (£90,000/yr) cap & Tenant Fees Act 2019 deposit cap
+        && data.rentPcm is number && data.rentPcm >= 300 && data.rentPcm <= 7500
+        && data.depositWeeks is number && data.depositWeeks >= 0
+        && ((data.rentPcm * 12 < 50000 && data.depositWeeks <= 5) || (data.rentPcm * 12 >= 50000 && data.depositWeeks <= 6))
+        && data.furnishing in ['Furnished', 'Unfurnished', 'Part-Furnished']
+        && data.epcRating in ['A', 'B', 'C', 'D']
+        && isValidStr(data.councilTaxBand, 1, 40)
+        && isValidStr(data.availableFrom, 2, 50)
+        && isValidStr(data.imageUrl, 5, 500)
+        && isValidStr(data.description, 10, 2000)
+        && isValidFeaturesList(data.features)
+        && data.sharingScope in ['Private', 'Selected Partners', 'Open Network']
+        && isValidPartnerList(data.selectedPartnerIds)
+        && data.sharingPermissionGranted is bool
+        && (data.sharingScope != 'Private' || data.sharingPermissionGranted == false)
+        && data.proposedSplitListing is number
+        && data.proposedSplitIntroducing is number
+        && data.proposedSplitListing >= 30 && data.proposedSplitListing <= 70
+        && data.proposedSplitIntroducing >= 30 && data.proposedSplitIntroducing <= 70
+        && (data.proposedSplitListing + data.proposedSplitIntroducing) == 100
+        && data.publicListed is bool
+        && data.adminStatus in ['Verified', 'Pending Review', 'Flagged']
+        && isValidStr(data.landlordProtectedNote, 0, 200)
+        && (!('lat' in data) || (data.lat is number && data.lat >= 49 && data.lat <= 61))
+        && (!('lng' in data) || (data.lng is number && data.lng >= -9 && data.lng <= 3))
+        && (!('sourceUrl' in data) || isValidStr(data.sourceUrl, 0, 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidListingPrivate(data) {
+      return data.keys().hasAll(['ownerUid', 'landlordProtectedNote', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'landlordProtectedNote', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && isValidStr(data.landlordProtectedNote, 0, 500)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['role', 'createdAt'])
+        && data.keys().hasOnly(['role', 'createdAt'])
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+    match /agencies/{agencyId} {
+      allow get: if isValidId(agencyId);
+      allow list: if existing().status in ['Approved', 'Under Review']
+        || isAdmin()
+        || (isSignedIn() && existing().ownerUid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(agencyId)
+        && agencyId == request.auth.uid
+        && isValidAgency(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && (incoming().status == 'Under Review' || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(agencyId)
+        && isValidAgency(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && incoming().status == existing().status
+            && incoming().jurisdictionType == existing().jurisdictionType
+            && incoming().canListUkDirectly == existing().canListUkDirectly
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'agentName', 'agencyName', 'legalEntityName', 'roleTitle', 'accountRole',
+              'region', 'postcodeCoverage', 'companyRegNumber', 'accreditation',
+              'redressScheme', 'redressNumber', 'cmpScheme', 'cmpNumber',
+              'icoNumber', 'internationalLicenseNo', 'defaultSplitListing',
+              'defaultSplitIntroducing', 'bio', 'partnerIds', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(agencyId);
+    }
+
+    match /agencyPrivate/{agencyId} {
+      allow get: if isSignedIn() && isValidId(agencyId) && (agencyId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(agencyId)
+        && agencyId == request.auth.uid
+        && isValidAgencyPrivate(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(agencyId)
+        && isValidAgencyPrivate(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'contactEmail', 'contactPhone', 'registeredOfficeAddress',
+              'complianceOfficerName', 'amlChecksConfirmed', 'acceptedTermsVersion',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(agencyId);
+    }
+
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId) && (
+        (existing().publicListed == true && existing().adminStatus == 'Verified')
+        || (isSignedIn() && (
+          existing().ownerUid == request.auth.uid
+          || isAdmin()
+          || (existing().sharingPermissionGranted == true && existing().sharingScope == 'Open Network')
+          || (existing().sharingPermissionGranted == true && existing().sharingScope == 'Selected Partners' && request.auth.uid in existing().selectedPartnerIds)
+        ))
+      );
+
+      allow list: if (existing().publicListed == true && existing().adminStatus == 'Verified')
+        || (isSignedIn() && (
+          existing().ownerUid == request.auth.uid
+          || isAdmin()
+          || (existing().sharingPermissionGranted == true && existing().sharingScope == 'Open Network')
+        ));
+
+      allow create: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && (incoming().adminStatus == 'Pending Review' || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/agencies/$(request.auth.uid))
+        && get(/databases/$(database)/documents/agencies/$(request.auth.uid)).data.status != 'Suspended'
+        && get(/databases/$(database)/documents/agencies/$(request.auth.uid)).data.canListUkDirectly == true;
+
+      allow update: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().listingAgentId == existing().listingAgentId
+        && incoming().reference == existing().reference
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && incoming().adminStatus == existing().adminStatus
+            && get(/databases/$(database)/documents/agencies/$(request.auth.uid)).data.status != 'Suspended'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'addressLine', 'area', 'city', 'postcode', 'propertyType',
+              'bedrooms', 'bathrooms', 'rentPcm', 'depositWeeks', 'furnishing',
+              'epcRating', 'councilTaxBand', 'availableFrom', 'imageUrl',
+              'description', 'features', 'sharingScope', 'selectedPartnerIds',
+              'sharingPermissionGranted', 'proposedSplitListing',
+              'proposedSplitIntroducing', 'publicListed', 'landlordProtectedNote',
+              'lat', 'lng', 'sourceUrl', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(listingId) && (isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid));
+
+      // Master Gate Subcollection for confidential landlord notes
+      match /private/{docId} {
+        allow get: if isValidId(listingId) && isValidId(docId) && isSignedIn() && (
+          get(/databases/$(database)/documents/listings/$(listingId)).data.ownerUid == request.auth.uid
+          || isAdmin()
+        );
+        allow list: if false;
+        allow create, update: if isVerifiedUser()
+          && isValidId(listingId)
+          && isValidId(docId)
+          && docId == 'landlord'
+          && isValidListingPrivate(incoming())
+          && incoming().updatedAt == request.time
+          && (
+            get(/databases/$(database)/documents/listings/$(listingId)).data.ownerUid == request.auth.uid
+            || isAdmin()
+          )
+          && incoming().ownerUid == get(/databases/$(database)/documents/listings/$(listingId)).data.ownerUid;
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (adminUid == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(adminUid) && isValidAdminRecord(incoming());
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+  }
+}

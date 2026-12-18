@@ -1,10 +1,31 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowRight, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ChevronDown,
+  LayoutGrid,
+  LocateFixed,
+  Lock,
+  Map as MapIcon,
+  MapPin,
+  RotateCcw,
+  Search,
+} from 'lucide-react';
+import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { useNetwork } from '../context/NetworkContext';
+import { useConsentLocation } from '../context/ConsentLocationContext';
 import { PropertyType } from '../types';
 import { PropertyImage } from './PropertyImage';
 import { PublicPropertyDetail } from './PublicPropertyDetail';
+import {
+  InteractivePropertyMap,
+  SearchedMapLocation,
+  UK_OUTWARD_COORDS,
+} from './InteractivePropertyMap';
+import { UniqueUkSkylineGraphic } from './UniqueUkSkylineGraphic';
+import { AgentMonogram } from './AgentMonogram';
 import { formatBedrooms, formatCurrencyPcm } from '../utils/format';
+import { MAX_ADVERTISED_RENT_PCM } from '../utils/tenancyLaws';
+import { useAutocompleteSuggestions } from '../hooks/useAutocompleteSuggestions';
 
 const PROPERTY_TYPES: ('All' | PropertyType)[] = [
   'All',
@@ -15,6 +36,29 @@ const PROPERTY_TYPES: ('All' | PropertyType)[] = [
   'Maisonette',
 ];
 
+const QUICK_AREAS = [
+  { label: 'Paddington & Bayswater · W2', query: 'W2' },
+  { label: 'Chelsea & South Ken · SW3', query: 'SW3' },
+  { label: 'South Kensington · SW7', query: 'SW7' },
+  { label: 'Canary Wharf · E14', query: 'E14' },
+  { label: 'Nine Elms · SW11', query: 'SW11' },
+  { label: 'Clapham · SW4', query: 'SW4' },
+  { label: 'Islington · N1', query: 'N1' },
+  { label: 'West Didsbury · M20', query: 'M20' },
+];
+
+const AUTOCOMPLETE_OPTS = {
+  includedRegionCodes: ['gb'],
+};
+
+function extractPostcodeOrAreaToken(input: string): string {
+  const ukOutwardMatch = input
+    .toUpperCase()
+    .match(/\b([A-Z]{1,2}\d[A-Z\d]?)\b/);
+  if (ukOutwardMatch) return ukOutwardMatch[1];
+  return input.trim();
+}
+
 export const PublicPortal: React.FC = () => {
   const {
     properties,
@@ -22,18 +66,119 @@ export const PublicPortal: React.FC = () => {
     selectedPublicPropertyId,
     setSelectedPublicPropertyId,
     setAppArea,
-    setAgentSection,
+    openGuideArticle,
+    firebaseUser,
   } = useNetwork();
+
+  const {
+    preferences: gdprPrefs,
+    detectedLocation,
+    detectingLocation,
+    gpsError,
+    requestPreciseGpsLocation,
+    openPrivacySettings,
+  } = useConsentLocation();
+
+  const placesLib = useMapsLibrary('places');
 
   const [locationQuery, setLocationQuery] = useState('');
   const [selectedType, setSelectedType] = useState<'All' | PropertyType>('All');
   const [minBedrooms, setMinBedrooms] = useState<string>('any');
   const [maxRent, setMaxRent] = useState<string>('any');
+  const [viewMode, setViewMode] = useState<'all' | 'grid' | 'map'>('all');
+  const [searchedLocation, setSearchedLocation] =
+    useState<SearchedMapLocation | null>(null);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const searchWrapperRef = useRef<HTMLDivElement | null>(null);
+  const userTouchedLocationRef = useRef(false);
+
+  const {
+    suggestions,
+    isLoading: suggestionsLoading,
+    resetSession,
+  } = useAutocompleteSuggestions(locationQuery, AUTOCOMPLETE_OPTS);
+
+  // Close autocomplete dropdown on outside click
+  useEffect(() => {
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        searchWrapperRef.current &&
+        !searchWrapperRef.current.contains(e.target as Node)
+      ) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, []);
+
+  // Automatically centre map on recognised UK IP/GPS location when available
+  useEffect(() => {
+    if (!gdprPrefs.locationAndIp) {
+      if (!userTouchedLocationRef.current) {
+        setSearchedLocation(null);
+      }
+      return;
+    }
+    if (
+      detectedLocation &&
+      detectedLocation.isUk &&
+      !userTouchedLocationRef.current &&
+      locationQuery.trim() === ''
+    ) {
+      setSearchedLocation({
+        lat: detectedLocation.lat,
+        lng: detectedLocation.lng,
+        label: detectedLocation.postcode
+          ? `${detectedLocation.city} · ${detectedLocation.postcode}`
+          : `${detectedLocation.city}, UK`,
+        postcode: detectedLocation.postcode,
+      });
+    }
+  }, [detectedLocation, gdprPrefs.locationAndIp, locationQuery]);
+
+  // Auto-load known UK outward postcodes automatically when typed into search bar
+  useEffect(() => {
+    const trimmed = locationQuery.trim();
+    if (!trimmed) {
+      if (userTouchedLocationRef.current) {
+        setSearchedLocation(null);
+      }
+      return;
+    }
+    const outward = trimmed.split(/\s+/)[0]?.toUpperCase();
+    if (outward && UK_OUTWARD_COORDS[outward]) {
+      const match = UK_OUTWARD_COORDS[outward];
+      setSearchedLocation({
+        lat: match.lat,
+        lng: match.lng,
+        label: match.label,
+        postcode: outward,
+      });
+    }
+  }, [locationQuery]);
+
+  const localPostcodeMatches = useMemo(() => {
+    const q = locationQuery.trim().toLowerCase();
+    if (!q) return [];
+    return Object.entries(UK_OUTWARD_COORDS)
+      .filter(
+        ([code, info]) =>
+          code.toLowerCase().includes(q) ||
+          info.label.toLowerCase().includes(q)
+      )
+      .slice(0, 4);
+  }, [locationQuery]);
 
   const publicProperties = useMemo(
     () =>
       properties.filter(
-        (p) => p.publicListed && p.adminStatus !== 'Flagged'
+        (p) =>
+          p.publicListed &&
+          p.adminStatus === 'Verified' &&
+          p.rentPcm <= MAX_ADVERTISED_RENT_PCM
       ),
     [properties]
   );
@@ -44,7 +189,15 @@ export const PublicPortal: React.FC = () => {
       if (q) {
         const haystack =
           `${prop.area} ${prop.city} ${prop.postcode} ${prop.addressLine} ${prop.title}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
+        const extracted = extractPostcodeOrAreaToken(q).toLowerCase();
+        const firstSegment = q.split(',')[0]?.trim() || q;
+        if (
+          !haystack.includes(q) &&
+          !haystack.includes(extracted) &&
+          !haystack.includes(firstSegment)
+        ) {
+          return false;
+        }
       }
 
       if (selectedType !== 'All' && prop.propertyType !== selectedType) {
@@ -84,306 +237,823 @@ export const PublicPortal: React.FC = () => {
     locationQuery !== '' ||
     selectedType !== 'All' ||
     minBedrooms !== 'any' ||
-    maxRent !== 'any';
+    maxRent !== 'any' ||
+    searchedLocation !== null;
 
   const resetFilters = () => {
+    userTouchedLocationRef.current = true;
     setLocationQuery('');
     setSelectedType('All');
     setMinBedrooms('any');
     setMaxRent('any');
+    setSearchedLocation(null);
+    setDropdownOpen(false);
+    resetSession();
+  };
+
+  const revealMapOnScreen = () => {
+    if (viewMode === 'grid') {
+      setViewMode('all');
+    }
+    window.setTimeout(() => {
+      document
+        .getElementById('neighbourhood-map-section')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  };
+
+  const handleUseCurrentLocation = async () => {
+    userTouchedLocationRef.current = true;
+    const gpsLoc = await requestPreciseGpsLocation();
+    if (gpsLoc) {
+      setSearchedLocation({
+        lat: gpsLoc.lat,
+        lng: gpsLoc.lng,
+        label: gpsLoc.postcode
+          ? `${gpsLoc.city} · ${gpsLoc.postcode}`
+          : `${gpsLoc.city}${gpsLoc.countryCode ? `, ${gpsLoc.countryCode}` : ''}`,
+        postcode: gpsLoc.postcode,
+      });
+      revealMapOnScreen();
+    } else if (detectedLocation) {
+      setSearchedLocation({
+        lat: detectedLocation.lat,
+        lng: detectedLocation.lng,
+        label: `${detectedLocation.city}${detectedLocation.countryCode ? `, ${detectedLocation.countryCode}` : ''}`,
+        postcode: detectedLocation.postcode,
+      });
+      revealMapOnScreen();
+    }
+  };
+
+  const handleSelectSuggestion = async (
+    suggestion: google.maps.places.AutocompleteSuggestion
+  ) => {
+    const prediction = suggestion.placePrediction;
+    if (!prediction) return;
+
+    const text = prediction.text?.text || '';
+    const token = extractPostcodeOrAreaToken(text);
+    setLocationQuery(token.length >= 2 && token.length <= 8 ? token : text);
+    setDropdownOpen(false);
+
+    try {
+      const place = prediction.toPlace();
+      await place.fetchFields({
+        fields: ['location', 'formattedAddress', 'displayName'],
+      });
+      if (place.location) {
+        setSearchedLocation({
+          lat: place.location.lat(),
+          lng: place.location.lng(),
+          label: place.formattedAddress || place.displayName || text,
+          postcode: token.length <= 8 ? token : undefined,
+        });
+        revealMapOnScreen();
+      }
+    } catch {
+      const outward = text.toUpperCase().match(/\b([A-Z]{1,2}\d[A-Z\d]?)\b/)?.[1];
+      if (outward && UK_OUTWARD_COORDS[outward]) {
+        const match = UK_OUTWARD_COORDS[outward];
+        setSearchedLocation({
+          lat: match.lat,
+          lng: match.lng,
+          label: match.label,
+          postcode: outward,
+        });
+        revealMapOnScreen();
+      }
+    } finally {
+      resetSession();
+    }
+  };
+
+  const handleSelectQuickPostcode = (
+    code: string,
+    coords: { lat: number; lng: number; label: string }
+  ) => {
+    setLocationQuery(code);
+    setSearchedLocation({
+      lat: coords.lat,
+      lng: coords.lng,
+      label: coords.label,
+      postcode: code,
+    });
+    setDropdownOpen(false);
+    revealMapOnScreen();
+  };
+
+  const handleSearchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDropdownOpen(false);
+    const trimmed = locationQuery.trim();
+    if (!trimmed) return;
+
+    const outward = trimmed.split(/\s+/)[0]?.toUpperCase();
+    if (outward && UK_OUTWARD_COORDS[outward]) {
+      const match = UK_OUTWARD_COORDS[outward];
+      setSearchedLocation({
+        lat: match.lat,
+        lng: match.lng,
+        label: match.label,
+        postcode: outward,
+      });
+      revealMapOnScreen();
+      return;
+    }
+
+    if (suggestions.length > 0) {
+      await handleSelectSuggestion(suggestions[0]);
+      return;
+    }
+
+    if (placesLib) {
+      try {
+        const { AutocompleteSessionToken, AutocompleteSuggestion } = placesLib;
+        const { suggestions: quickRes } =
+          await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+            input: trimmed,
+            includedRegionCodes: ['gb'],
+            sessionToken: new AutocompleteSessionToken(),
+          });
+        if (quickRes.length > 0) {
+          await handleSelectSuggestion(quickRes[0]);
+        }
+      } catch {
+        // Fallback handled gracefully by keeping filtered results
+      }
+    }
   };
 
   return (
-    <div>
-      {/* Slim Demo Context Notice */}
-      <div className="bg-slate-100 border-b border-slate-200">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-          <span>
-            Public Tenant Website (Demonstration Prototype) — Fictional UK
-            properties &amp; agencies. No real tenant or landlord data collected.
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setAppArea('agent');
-              setAgentSection('dashboard');
-            }}
-            className="font-semibold text-[#1B365D] hover:underline whitespace-nowrap shrink-0"
-          >
-            Switch to Private Agent Network →
-          </button>
-        </div>
-      </div>
+    <div className="bg-[#F4F7FB]">
+      {/* Full-Width Editorial Header Image (Fluid Height for Mobile, iPad & Desktop) */}
+      <section className="relative overflow-hidden border-b border-blue-200 bg-[#102B4E]">
+        <img
+          src="/assets/aistudio/header_blue_12d25cb4.jpeg"
+          alt="Sunlit UK residential kitchen and living space in soft coastal blue"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover object-center"
+        />
+        {/* Measured Blue-Slate Gradient Scrim for Crisp White Editorial Serif Legibility */}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0D2444]/95 via-[#0D2444]/50 to-[#0D2444]/35" />
 
-      {/* Hero & Rental Search */}
-      <section className="bg-white border-b border-slate-200">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-10 sm:py-14">
-          <div className="max-w-3xl">
-            <p className="text-xs font-medium text-slate-500 mb-3">
-              UK Residential Lettings · Independent Agent Collaboration
-            </p>
-            <h1 className="font-display text-3xl sm:text-5xl font-semibold text-slate-900 tracking-tight leading-[1.12] [text-wrap:balance]">
-              Curated rental homes from independent UK letting agents
-            </h1>
-            <p className="mt-4 text-base text-slate-600 max-w-2xl leading-relaxed">
-              Browse houses, flats, apartments, studios, and maisonettes listed
-              by verified independent practices across London and regional UK
-              cities.
-            </p>
+        <div className="relative z-10 max-w-[1360px] mx-auto px-4 sm:px-6 py-6 sm:py-10 min-h-[380px] sm:min-h-[440px] flex flex-col justify-between gap-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-blue-100">
+            <span className="tracking-wide font-medium">
+              London &amp; Manchester · UK Residential Lettings
+            </span>
           </div>
 
-          {/* Search & Filter Controls */}
-          <div className="mt-8 bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-              <div className="lg:col-span-4">
-                <label
-                  htmlFor="search-location"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+          <div className="space-y-4 sm:space-y-5">
+            <div className="max-w-2xl">
+              <p className="text-[11px] sm:text-sm tracking-[0.14em] sm:tracking-[0.16em] text-blue-100 font-medium uppercase">
+                mols.network · Multiple Open Listing Service
+              </p>
+              <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl font-medium text-white tracking-tight leading-[1.06] mt-1.5 [text-wrap:balance]">
+                Curated homes to let across the UK
+              </h1>
+            </div>
+
+            {/* Integrated Search Bar with Live UK Postcode Autocomplete + Auto Location */}
+            <form
+              onSubmit={handleSearchSubmit}
+              className="bg-white/95 backdrop-blur-md border border-blue-200/80 rounded-2xl p-3 sm:p-3.5 shadow-lg space-y-2.5"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+                <div
+                  ref={searchWrapperRef}
+                  className="sm:col-span-2 lg:col-span-5 relative"
                 >
-                  Location, Area, or Postcode
-                </label>
-                <div className="relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-[#163A6B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     id="search-location"
                     type="text"
+                    aria-label="UK postcode or area"
+                    autoComplete="off"
                     value={locationQuery}
-                    onChange={(e) => setLocationQuery(e.target.value)}
-                    placeholder="e.g. Kensington, SW7, Clapham, Manchester"
-                    className="w-full pl-9 pr-3 py-2.5 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
+                    onFocus={() => setDropdownOpen(true)}
+                    onChange={(e) => {
+                      userTouchedLocationRef.current = true;
+                      setLocationQuery(e.target.value);
+                      setDropdownOpen(true);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setDropdownOpen(false);
+                    }}
+                    placeholder="UK postcode or area (e.g. SW7, SW1A, M20)..."
+                    className="w-full pl-9 pr-20 py-2.5 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-700"
                   />
+                  <button
+                    type="submit"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1.5 text-[11px] font-semibold bg-[#163A6B] text-white rounded-md hover:bg-[#102B4E]"
+                  >
+                    Locate
+                  </button>
+
+                  {dropdownOpen &&
+                    (suggestions.length > 0 ||
+                      localPostcodeMatches.length > 0 ||
+                      suggestionsLoading) && (
+                      <div className="absolute left-0 right-0 top-full mt-1.5 z-40 bg-white border border-blue-200 rounded-xl shadow-xl overflow-hidden max-h-72 overflow-y-auto">
+                        {suggestionsLoading && (
+                          <div className="px-3.5 py-2 text-xs text-slate-500">
+                            Searching UK postcodes &amp; areas...
+                          </div>
+                        )}
+
+                        {suggestions.map((sug, idx) => {
+                          const mainText =
+                            sug.placePrediction?.text?.text || 'UK Location';
+                          return (
+                            <button
+                              key={`g-${sug.placePrediction?.placeId ?? idx}`}
+                              type="button"
+                              onClick={() => {
+                                userTouchedLocationRef.current = true;
+                                void handleSelectSuggestion(sug);
+                              }}
+                              className="w-full px-3.5 py-2.5 text-left text-xs hover:bg-blue-50 flex items-center gap-2 border-b border-slate-100 last:border-b-0"
+                            >
+                              <MapPin className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                              <span className="font-medium text-slate-900 truncate">
+                                {mainText}
+                              </span>
+                            </button>
+                          );
+                        })}
+
+                        {localPostcodeMatches.length > 0 && (
+                          <div className="bg-blue-50/50 border-t border-blue-100">
+                            <p className="px-3.5 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-blue-800">
+                              Quick UK Postcode Areas
+                            </p>
+                            {localPostcodeMatches.map(([code, info]) => (
+                              <button
+                                key={`local-${code}`}
+                                type="button"
+                                onClick={() => {
+                                  userTouchedLocationRef.current = true;
+                                  handleSelectQuickPostcode(code, info);
+                                }}
+                                className="w-full px-3.5 py-2 text-left text-xs hover:bg-blue-100/70 flex items-center justify-between gap-2"
+                              >
+                                <span className="font-medium text-slate-900">
+                                  {info.label}
+                                </span>
+                                <span className="font-mono text-[11px] font-semibold text-blue-700">
+                                  {code}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                 </div>
-              </div>
 
-              <div className="lg:col-span-3">
-                <label
-                  htmlFor="filter-type"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
-                >
-                  Property Type
-                </label>
-                <select
-                  id="filter-type"
-                  value={selectedType}
-                  onChange={(e) =>
-                    setSelectedType(e.target.value as 'All' | PropertyType)
-                  }
-                  className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
-                >
-                  {PROPERTY_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {type === 'All' ? 'All Property Types' : type}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="lg:col-span-2">
-                <label
-                  htmlFor="filter-beds"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
-                >
-                  Bedrooms
-                </label>
-                <select
-                  id="filter-beds"
-                  value={minBedrooms}
-                  onChange={(e) => setMinBedrooms(e.target.value)}
-                  className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
-                >
-                  <option value="any">Any Bedrooms</option>
-                  <option value="studio">Studio only</option>
-                  <option value="1">1+ Bedrooms</option>
-                  <option value="2">2+ Bedrooms</option>
-                  <option value="3">3+ Bedrooms</option>
-                  <option value="4">4+ Bedrooms</option>
-                </select>
-              </div>
-
-              <div className="lg:col-span-3 flex items-end gap-2">
-                <div className="flex-1">
-                  <label
-                    htmlFor="filter-rent"
-                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                  >
-                    Max Monthly Rent
-                  </label>
+                <div className="lg:col-span-2">
                   <select
-                    id="filter-rent"
-                    value={maxRent}
-                    onChange={(e) => setMaxRent(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
+                    aria-label="Property type"
+                    value={selectedType}
+                    onChange={(e) =>
+                      setSelectedType(e.target.value as 'All' | PropertyType)
+                    }
+                    className="w-full px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
                   >
-                    <option value="any">No Max Budget</option>
-                    <option value="2500">Up to £2,500 pcm</option>
-                    <option value="3500">Up to £3,500 pcm</option>
-                    <option value="4500">Up to £4,500 pcm</option>
-                    <option value="5500">Up to £5,500 pcm</option>
+                    {PROPERTY_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {type === 'All' ? 'All Types' : type}
+                      </option>
+                    ))}
                   </select>
                 </div>
-                {hasActiveFilters && (
+
+                <div className="lg:col-span-2">
+                  <select
+                    aria-label="Bedrooms"
+                    value={minBedrooms}
+                    onChange={(e) => setMinBedrooms(e.target.value)}
+                    className="w-full px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
+                  >
+                    <option value="any">Any Beds</option>
+                    <option value="studio">Studio</option>
+                    <option value="1">1+ Bed</option>
+                    <option value="2">2+ Beds</option>
+                    <option value="3">3+ Beds</option>
+                    <option value="4">4+ Beds</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-3 flex items-center gap-2">
+                  <select
+                    aria-label="Maximum monthly rent"
+                    value={maxRent}
+                    onChange={(e) => setMaxRent(e.target.value)}
+                    className="w-full px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
+                  >
+                    <option value="any">Any Rent (Max £7,500)</option>
+                    <option value="3000">Up to £3,000</option>
+                    <option value="4000">Up to £4,000</option>
+                    <option value="5000">Up to £5,000</option>
+                    <option value="6500">Up to £6,500</option>
+                    <option value="7500">Up to £7,500</option>
+                  </select>
+
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      aria-label="Reset search filters"
+                      className="p-2.5 bg-blue-50 border border-blue-200 rounded-lg text-[#163A6B] hover:bg-blue-100 shrink-0"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Optional GPS Map Centring Action (No IP or Detected Telemetry Displayed) */}
+              <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-end gap-2 text-xs text-slate-600">
+                {gpsError && (
+                  <span className="text-[11px] text-amber-700 mr-auto">
+                    {gpsError}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleUseCurrentLocation()}
+                  disabled={detectingLocation}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#163A6B] bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 disabled:opacity-60 whitespace-nowrap"
+                >
+                  <LocateFixed className="w-3 h-3" />
+                  <span>Use My GPS Location</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      {/* Main Content with Blue Side Rail + Editorial Property Grid + Full-Width Map */}
+      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
+        {viewMode === 'map' ? (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#102B4E]">
+                  Interactive Neighbourhood Map
+                </h2>
+                <p className="text-xs text-slate-600 font-mono tabular-nums mt-0.5">
+                  Showing {filteredProperties.length} of{' '}
+                  {publicProperties.length} available homes
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1 p-1 bg-blue-100/80 rounded-lg max-w-full overflow-x-auto no-scrollbar">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('all')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors text-[#163A6B] hover:bg-white/60 whitespace-nowrap shrink-0"
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>Homes &amp; Map</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors text-[#163A6B] hover:bg-white/60 whitespace-nowrap shrink-0"
+                >
+                  <span>Grid Only</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('map')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors bg-[#163A6B] text-white shadow-sm whitespace-nowrap shrink-0"
+                >
+                  <MapIcon className="w-3.5 h-3.5" />
+                  <span>Map Only</span>
+                </button>
+              </div>
+            </div>
+
+            {filteredProperties.length === 0 && !searchedLocation ? (
+              <div className="bg-white border border-blue-200 rounded-2xl p-8 text-center">
+                <p className="font-display text-xl font-semibold text-slate-900">
+                  No matching properties found
+                </p>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="mt-4 px-4 py-2 text-xs font-semibold text-white bg-[#163A6B] rounded-lg hover:bg-[#102B4E]"
+                >
+                  Show All Homes
+                </button>
+              </div>
+            ) : (
+              <div id="neighbourhood-map-section">
+                <InteractivePropertyMap
+                  properties={filteredProperties}
+                  mode="public"
+                  searchedLocation={searchedLocation}
+                  onSelectProperty={(p) => setSelectedPublicPropertyId(p.id)}
+                />
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+              {/* Blue Side Rail (Collapsible on Mobile & iPad Portrait, Always Open on Desktop) */}
+              <aside className="lg:col-span-3 bg-gradient-to-b from-[#13345E] to-[#1D4E89] text-white rounded-2xl p-4 sm:p-5 space-y-5 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] tracking-[0.14em] text-blue-200 uppercase font-medium">
+                      UK Neighbourhoods
+                    </p>
+                    <h2 className="font-display text-2xl font-medium text-white mt-0.5">
+                      Explore by area
+                    </h2>
+                  </div>
                   <button
                     type="button"
-                    onClick={resetFilters}
-                    title="Reset filters"
-                    className="px-3 py-2.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 inline-flex items-center gap-1.5 shrink-0"
+                    onClick={() => setMobileFiltersOpen((prev) => !prev)}
+                    aria-expanded={mobileFiltersOpen}
+                    className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 border border-blue-300/30 text-xs font-semibold text-white"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reset</span>
+                    <span>{mobileFiltersOpen ? 'Hide' : 'Areas'}</span>
+                    <ChevronDown
+                      className={`w-4 h-4 transition-transform ${
+                        mobileFiltersOpen ? 'rotate-180' : ''
+                      }`}
+                    />
                   </button>
+                </div>
+
+                <div
+                  className={`${
+                    mobileFiltersOpen ? 'block' : 'hidden'
+                  } lg:block space-y-5`}
+                >
+                  {/* Unique Architectural Graphic */}
+                  <div className="hidden sm:block bg-[#0F294A]/50 border border-blue-300/20 rounded-xl p-3">
+                    <UniqueUkSkylineGraphic variant="rail" />
+                  </div>
+
+                  {/* Quick Area Filters */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5">
+                    {QUICK_AREAS.map((item) => {
+                      const active =
+                        locationQuery.toLowerCase() === item.query.toLowerCase();
+                      return (
+                        <button
+                          key={item.query}
+                          type="button"
+                          onClick={() => {
+                            userTouchedLocationRef.current = true;
+                            setLocationQuery(active ? '' : item.query);
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors text-left ${
+                            active
+                              ? 'bg-white text-[#102B4E] font-semibold'
+                              : 'bg-white/10 text-blue-50 hover:bg-white/20'
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-1.5 min-w-0">
+                            <MapPin className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          <ArrowRight className="w-3 h-3 shrink-0 opacity-70" />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Quick Property Type Pills in Blue Rail */}
+                  <div className="pt-4 border-t border-blue-300/20 space-y-2.5">
+                    <p className="text-[11px] tracking-[0.12em] text-blue-200 uppercase font-medium">
+                      Home Styles
+                    </p>
+                    <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-2 gap-1.5">
+                      {PROPERTY_TYPES.map((type) => {
+                        const active = selectedType === type;
+                        return (
+                          <button
+                            key={type}
+                            type="button"
+                            onClick={() => setSelectedType(type)}
+                            className={`px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors text-center ${
+                              active
+                                ? 'bg-sky-300 text-[#0F294A] font-semibold'
+                                : 'bg-[#0F294A]/50 text-blue-100 hover:bg-[#0F294A]/80'
+                            }`}
+                          >
+                            {type === 'All' ? 'All Homes' : type}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Map Jump + Landlord Action in Blue Side Rail */}
+                  <div className="pt-4 border-t border-blue-300/20 space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (viewMode === 'grid') setViewMode('all');
+                        setTimeout(() => {
+                          document
+                            .getElementById('neighbourhood-map-section')
+                            ?.scrollIntoView({
+                              behavior: 'smooth',
+                              block: 'start',
+                            });
+                        }, 50);
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold bg-sky-400/20 border border-sky-300/40 text-white hover:bg-sky-400/30 transition-colors"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapIcon className="w-3.5 h-3.5 text-sky-200" />
+                        <span>Jump to Live UK Map</span>
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 text-sky-200" />
+                    </button>
+
+                    <div className="bg-[#0E2646]/70 border border-blue-300/25 rounded-xl p-3.5 space-y-2">
+                      <p className="text-[11px] tracking-[0.1em] uppercase text-sky-200 font-semibold">
+                        Are You a Landlord?
+                      </p>
+                      <p className="text-xs text-blue-100 leading-relaxed">
+                        Instruct one trusted agent and reach tenants across
+                        partner agencies.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setAppArea('landlords')}
+                        className="w-full py-2 px-3 rounded-lg bg-white text-[#0E2646] text-xs font-semibold hover:bg-blue-50 transition-colors"
+                      >
+                        Offer a Rental Listing →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </aside>
+
+              {/* Right Main Collection */}
+              <div className="lg:col-span-9 space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#102B4E]">
+                      Available Rental Properties
+                    </h2>
+                    <p className="text-xs text-slate-600 font-mono tabular-nums mt-0.5">
+                      Showing {filteredProperties.length} of{' '}
+                      {publicProperties.length} available homes
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-1 p-1 bg-blue-100/80 rounded-lg max-w-full overflow-x-auto no-scrollbar">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('all')}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                        viewMode === 'all'
+                          ? 'bg-[#163A6B] text-white shadow-sm'
+                          : 'text-[#163A6B] hover:bg-white/60'
+                      }`}
+                    >
+                      <LayoutGrid className="w-3.5 h-3.5" />
+                      <span>Homes &amp; Map</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('grid')}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                        viewMode === 'grid'
+                          ? 'bg-[#163A6B] text-white shadow-sm'
+                          : 'text-[#163A6B] hover:bg-white/60'
+                      }`}
+                    >
+                      <span>Grid Only</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('map')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors text-[#163A6B] hover:bg-white/60 whitespace-nowrap shrink-0"
+                    >
+                      <MapIcon className="w-3.5 h-3.5" />
+                      <span>Map Only</span>
+                    </button>
+                  </div>
+                </div>
+
+                {filteredProperties.length === 0 ? (
+                  <div className="bg-white border border-blue-200 rounded-2xl p-8 text-center">
+                    <p className="font-display text-xl font-semibold text-slate-900">
+                      {searchedLocation
+                        ? `No listings currently listed at ${searchedLocation.label}`
+                        : 'No matching properties found'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="mt-4 px-4 py-2 text-xs font-semibold text-white bg-[#163A6B] rounded-lg hover:bg-[#102B4E]"
+                    >
+                      Show All Homes
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+                    {filteredProperties.map((prop) => {
+                      const listingAgent = agents[prop.listingAgentId];
+                      return (
+                        <article
+                          key={prop.id}
+                          onClick={() => setSelectedPublicPropertyId(prop.id)}
+                          className="group bg-white border border-blue-100 rounded-2xl overflow-hidden cursor-pointer transition-all duration-150 hover:-translate-y-0.5 hover:shadow-lg hover:border-blue-300 flex flex-col"
+                        >
+                          {/* Editorial Photo Card */}
+                          <div className="relative overflow-hidden bg-slate-100">
+                            <PropertyImage
+                              src={prop.imageUrl}
+                              alt={`${prop.title} — ${prop.area}`}
+                              className="w-full aspect-[4/3] transition-transform duration-300 group-hover:scale-[1.03]"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#0D2444]/85 via-transparent to-[#0D2444]/40" />
+
+                            <div className="absolute top-3 left-3.5 right-3.5 text-white">
+                              <h3 className="font-display text-xl font-medium leading-tight drop-shadow-sm">
+                                {prop.area} {prop.propertyType}
+                              </h3>
+                              <p className="text-[11px] tracking-[0.12em] uppercase text-blue-100 mt-0.5">
+                                {prop.city} · {formatCurrencyPcm(prop.rentPcm)}
+                              </p>
+                            </div>
+
+                            <div className="absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between text-xs text-white">
+                              <span className="font-mono font-medium">
+                                {formatBedrooms(prop.bedrooms)} · {prop.postcode}
+                              </span>
+                              <span className="font-medium underline underline-offset-4">
+                                View
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+                            <div>
+                              <h4 className="font-sans text-sm font-semibold text-slate-900 group-hover:text-blue-700 transition-colors">
+                                {prop.addressLine}
+                              </h4>
+                              <p className="text-xs text-slate-500 mt-0.5 truncate">
+                                {prop.title}
+                              </p>
+                            </div>
+
+                            <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                {firebaseUser ? (
+                                  <>
+                                    <AgentMonogram
+                                      agentId={prop.listingAgentId}
+                                      label={listingAgent?.agencyName}
+                                    />
+                                    <span className="text-xs text-slate-700 font-medium truncate">
+                                      {listingAgent?.agencyName ??
+                                        'Verified Network Agency'}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 inline-flex items-center justify-center shrink-0">
+                                      <Lock className="w-3 h-3 text-slate-500" />
+                                    </span>
+                                    <span className="text-xs text-slate-600 font-medium truncate">
+                                      Agency &amp; agent visible after sign-in
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                              <ArrowRight className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             </div>
 
-            {/* Interactive Type Segmented Filter */}
-            <div className="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs text-slate-500 mr-1 inline-flex items-center gap-1">
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  Quick type:
-                </span>
-                {PROPERTY_TYPES.map((type) => {
-                  const active = selectedType === type;
-                  return (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => setSelectedType(type)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 ${
-                        active
-                          ? 'bg-[#1B365D] text-white'
-                          : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900 hover:border-slate-300'
-                      }`}
-                    >
-                      {type === 'All' ? 'All Homes' : type}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-xs text-slate-500 font-mono tabular-nums">
-                Showing {filteredProperties.length} of {publicProperties.length}{' '}
-                available homes
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Property Grid */}
-      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 py-10 sm:py-12">
-        {filteredProperties.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-12 text-center max-w-lg mx-auto">
-            <h2 className="font-display text-xl font-semibold text-slate-900">
-              No matching rental properties
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              No sample listings match your current area, bedroom, or monthly
-              rent criteria.
-            </p>
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="mt-5 px-4 py-2 text-xs font-semibold text-white bg-[#1B365D] rounded-lg hover:bg-[#142947]"
-            >
-              Show All Sample Properties
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
-            {filteredProperties.map((prop) => {
-              const listingAgent = agents[prop.listingAgentId];
-              return (
-                <article
-                  key={prop.id}
-                  onClick={() => setSelectedPublicPropertyId(prop.id)}
-                  className="group bg-white border border-slate-200 rounded-xl overflow-hidden cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-md flex flex-col"
+            {viewMode !== 'grid' &&
+              (filteredProperties.length > 0 || Boolean(searchedLocation)) && (
+                <div
+                  id="neighbourhood-map-section"
+                  className="pt-6 border-t border-blue-200/80 space-y-4"
                 >
-                  <div className="overflow-hidden bg-slate-100">
-                    <PropertyImage
-                      src={prop.imageUrl}
-                      alt={`${prop.title} — ${prop.area}`}
-                      className="w-full aspect-[4/3] transition-transform duration-300 group-hover:scale-[1.02]"
-                    />
-                  </div>
-
-                  <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                        <span>{prop.propertyType}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{formatBedrooms(prop.bedrooms)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{prop.area}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono">{prop.postcode}</span>
-                      </div>
-
-                      <h2 className="font-sans text-base font-semibold text-slate-900 leading-snug group-hover:text-[#1B365D] transition-colors">
-                        {prop.title}
-                      </h2>
-
-                      <p className="text-sm text-slate-600 line-clamp-2">
-                        {prop.addressLine}, {prop.city}
-                      </p>
-                    </div>
-
-                    <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                      <div>
-                        <p className="font-mono text-lg font-semibold text-slate-900 tabular-nums">
-                          {formatCurrencyPcm(prop.rentPcm)}
-                        </p>
-                        <p className="text-xs text-slate-500 truncate max-w-[190px]">
-                          Listed by {listingAgent.agencyName}
-                        </p>
-                      </div>
-
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1B365D] whitespace-nowrap shrink-0">
-                        <span>View Home</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </span>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                  <h3 className="font-display text-2xl font-semibold text-[#102B4E]">
+                    Explore London &amp; Manchester Lettings
+                  </h3>
+                  <InteractivePropertyMap
+                    properties={filteredProperties}
+                    mode="public"
+                    searchedLocation={searchedLocation}
+                    onSelectProperty={(p) => setSelectedPublicPropertyId(p.id)}
+                  />
+                </div>
+              )}
+          </>
         )}
-      </section>
 
-      {/* Bottom Portal Distinction Strip */}
-      <section className="border-t border-slate-200 bg-white">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-[#1B365D]">
-              For Independent UK Letting Agencies
-            </p>
-            <h2 className="font-display text-2xl font-semibold text-slate-900">
-              Collaborate on tenant introductions without exclusive tie-ins
-            </h2>
-            <p className="text-sm text-slate-600 leading-relaxed max-w-xl">
-              Switch into the Private Agent Network to see how Agent A lists
-              24 Gloucester Road and Agent B introduces a qualified tenant with a
-              pre-agreed 50/50 commission split.
-            </p>
+        {/* UK Renting & Landlord Advice Guides Preview */}
+        <div className="pt-8 border-t border-blue-200/80 space-y-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">
+                Renters’ Desk · Advice &amp; Guides
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#102B4E] mt-0.5">
+                Schools, deposits, movers, connections &amp; landlord rules
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => openGuideArticle(null)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#163A6B] hover:underline"
+            >
+              <span>All Guides &amp; Visual Q&amp;A</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
-          <div className="flex flex-wrap items-center md:justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setAppArea('agent');
-                setAgentSection('dashboard');
-              }}
-              className="px-5 py-2.5 text-sm font-semibold text-white bg-[#1B365D] rounded-lg hover:bg-[#142947] transition-colors"
-            >
-              Open Private Agent Network
-            </button>
-            <button
-              type="button"
-              onClick={() => setAppArea('rules')}
-              className="px-5 py-2.5 text-sm font-semibold text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors"
-            >
-              Read Non-Exclusive Rules
-            </button>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            {[
+              {
+                id: 'school-network',
+                kicker: 'Schools & Area · 5 min read',
+                title: 'School Catchments & Family Moves',
+                summary:
+                  'Ofsted distance tie-breakers, admissions cut-offs, and Tube/Metrolink commutes.',
+                img: '/assets/aistudio/photo_house3_aafa2cac.jpeg',
+                alt: 'London brick townhouse and courtyard garden',
+              },
+              {
+                id: 'deposits-and-inventory',
+                kicker: 'Deposits & Money · 4 min read',
+                title: 'Deposits, 5-Week Caps & Inventories',
+                summary:
+                  'TDS/DPS registration rules, zero admin fees, and check-in evidence tips.',
+                img: '/assets/aistudio/home33_d6e43c89.jpeg',
+                alt: 'Period London reception room with chandelier and velvet upholstery',
+              },
+              {
+                id: 'home-connections',
+                kicker: 'Movers & Connections · 5 min read',
+                title: 'Removals, Broadband & Utility Setup',
+                summary:
+                  'Day-one meter photos, parking bay suspensions, full-fibre Wi-Fi, and Council Tax.',
+                img: '/assets/aistudio/houses_f7cf2121.jpeg',
+                alt: 'Bespoke navy kitchen with marble island and brass pendant lamps',
+              },
+              {
+                id: 'landlord-requirements',
+                kicker: 'Landlord Requirements · 6 min read',
+                title: 'Gas, EICR, EPC & Legal Checklists',
+                summary:
+                  'Mandatory CP12, electrical testing, smoke/CO alarms, and Right to Rent rules.',
+                img: '/assets/aistudio/kensngton_house_e94e1ad6.jpeg',
+                alt: 'Sunlit London living room with steel-framed garden doors',
+              },
+            ].map((card) => (
+              <article
+                key={card.id}
+                onClick={() => openGuideArticle(card.id)}
+                className="group bg-white border border-blue-100 rounded-2xl overflow-hidden cursor-pointer hover:border-blue-300 hover:shadow-md transition-all flex flex-col"
+              >
+                <div className="overflow-hidden bg-slate-100">
+                  <PropertyImage
+                    src={card.img}
+                    alt={card.alt}
+                    className="w-full aspect-[4/3] transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
+                </div>
+                <div className="p-4 flex-1 flex flex-col justify-between space-y-2.5">
+                  <div>
+                    <p className="text-[11px] text-slate-500">{card.kicker}</p>
+                    <h3 className="font-sans text-sm font-semibold text-[#102B4E] group-hover:text-blue-700 mt-1">
+                      {card.title}
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                      {card.summary}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#163A6B] pt-1">
+                    <span>Read guide</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </article>
+            ))}
           </div>
         </div>
       </section>

@@ -5,155 +5,213 @@ import {
   EyeOff,
   FileCheck2,
   Handshake,
+  Lock,
   ShieldCheck,
   UserCheck,
 } from 'lucide-react';
 import { useNetwork } from '../context/NetworkContext';
+import { AgentMonogram } from './AgentMonogram';
+import { PropertyImage } from './PropertyImage';
 
 export const RulesCharter: React.FC = () => {
-  const { setAppArea, setAgentSection, setActiveAgentId } = useNetwork();
+  const {
+    setAppArea,
+    setAgentSection,
+    setActiveAgentId,
+    openGuideArticle,
+    firebaseUser,
+    signInWithGoogle,
+  } = useNetwork();
 
   const rules = [
     {
       index: '01.',
-      title: 'Original Listing Agent Remains Identified',
-      description:
-        'Every shared property permanently displays its originating agency and lead letting agent. Sharing never re-brands or transfers listing ownership.',
-      mechanism:
-        'Locked `listingAgentId` field across all property cards, network searches, and progression ledgers.',
+      title: 'Listing Agent Always Identified',
+      summary:
+        'Originating agency stays permanently attached across searches and introductions.',
       icon: UserCheck,
+      accent: 'text-emerald-700 bg-emerald-50',
     },
     {
       index: '02.',
-      title: 'Landlord Relationship Never Transfers',
-      description:
-        'Partner agencies act strictly as introducing agents for their applicants. All landlord instructions, fee mandates, and tenancy sign-offs stay with the listing agent.',
-      mechanism:
-        'Only the listing agent holds landlord instruction notes and authority to progress tenancy terms.',
+      title: 'Landlord Relationship Protected',
+      summary:
+        'Sharing never transfers the landlord mandate, keys, or direct fee agreement.',
       icon: ShieldCheck,
+      accent: 'text-blue-700 bg-blue-50',
     },
     {
       index: '03.',
-      title: 'Explicit Sharing Permission Required',
-      description:
-        'No listing enters the co-broking pool automatically. The listing agent chooses Private (Internal Only), Selected Partners, or Open Network.',
-      mechanism:
-        'Unit 6, Curtain Road Warehouse (Agent C) demonstrates a Private listing blocked from third-party introductions.',
+      title: 'Permission Required Before Sharing',
+      summary:
+        'Listing agents choose Private, Selected Partners, or Open Network per property.',
       icon: FileCheck2,
+      accent: 'text-amber-700 bg-amber-50',
     },
     {
       index: '04.',
-      title: 'Agreed Commission Split Before Proceeding',
-      description:
-        'Partner agents must propose and receive explicit confirmation of the commission split (e.g. 50/50 or 60/40) before viewing progression or offers.',
-      mechanism:
-        'Introductions start in Proposed state until the listing agent clicks Confirm Commission Split.',
+      title: 'Commission Split Agreed First',
+      summary:
+        'Viewings and offers unlock only after the listing agent confirms the split.',
       icon: Handshake,
+      accent: 'text-emerald-700 bg-emerald-50',
     },
     {
       index: '05.',
-      title: 'Immutable Timestamped Tenant Introductions',
-      description:
-        'Every tenant introduction generates an exact date-and-time record and anonymised reference code to prevent cross-agency disputes.',
-      mechanism:
-        'Chronological introduction ledger and full Collaboration Activity History log.',
+      title: 'Timestamped Tenant Introductions',
+      summary:
+        'Every partner introduction records an immutable date-time stamp and ref ID.',
       icon: Clock,
+      accent: 'text-blue-700 bg-blue-50',
     },
     {
       index: '06.',
-      title: 'Private Contact Details Protected Across Network',
-      description:
-        'Landlord telephone numbers, emails, and applicant personal details are never exposed to the broader network during initial collaboration.',
-      mechanism:
-        'Anonymised applicant references (e.g. TEN-8412) and shielded landlord notes.',
+      title: 'No Private Contact Exposure',
+      summary:
+        'Landlord and applicant personal phone/email details stay strictly shielded.',
       icon: EyeOff,
+      accent: 'text-slate-700 bg-slate-100',
+    },
+    {
+      index: '07.',
+      title: 'First-to-List Unit Priority (No Duplicates)',
+      summary:
+        'We never publish repeated listings for the same unit—the first agent to upload it keeps sole listing priority.',
+      icon: FileCheck2,
+      accent: 'text-indigo-700 bg-indigo-50',
     },
   ];
 
   return (
-    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 sm:py-12 space-y-10">
-      <div className="max-w-3xl space-y-3">
-        <p className="text-xs font-semibold text-[#1B365D]">
-          Non-Exclusive Collaboration Charter
-        </p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-slate-900 tracking-tight [text-wrap:balance]">
-          Six rules governing UK residential co-broking on MLS Agent Network
-        </h1>
-        <p className="text-base text-slate-600 leading-relaxed">
-          Independent letting agencies collaborate more often when landlord
-          relationships, fee certainty, and data privacy are structurally
-          enforced by the platform.
-        </p>
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 space-y-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
+        <div className="lg:col-span-7 space-y-3">
+          <p className="text-xs font-semibold text-emerald-700">
+            Non-Exclusive Collaboration Rules
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-slate-900 tracking-tight [text-wrap:balance]">
+            Seven guardrails for UK agent co-broking
+          </h1>
+          <p className="text-sm text-slate-600 leading-relaxed max-w-xl">
+            Every property shared across <strong>mols.network</strong> follows a
+            clear, timestamped protocol. Agent membership is{' '}
+            <strong>first month free, then £50/year + VAT</strong>—giving you
+            first-to-list unit priority so whoever uploads a unit first keeps
+            it in the system with zero duplicate listings.
+          </p>
+          <button
+            type="button"
+            onClick={() => openGuideArticle('co-broking-for-renters')}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline pt-1"
+          >
+            <span>Read how co-broking helps renters &amp; landlords</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <div className="lg:col-span-5">
+          <div className="overflow-hidden rounded-xl border border-slate-200">
+            <PropertyImage
+              src="/assets/aistudio/living_82756269.jpeg"
+              alt="Classical London reception room with twin arched doorways"
+              className="w-full aspect-[4/3] max-h-[250px]"
+            />
+          </div>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {rules.map((rule) => {
           const Icon = rule.icon;
           return (
             <div
               key={rule.index}
-              className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between space-y-5"
+              className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3"
             >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-semibold text-slate-500">
-                    {rule.index}
-                  </span>
-                  <Icon className="w-4 h-4 text-[#1B365D]" />
-                </div>
-                <h2 className="font-sans text-base font-semibold text-slate-900">
-                  {rule.title}
-                </h2>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  {rule.description}
-                </p>
-              </div>
-              <div className="pt-4 border-t border-slate-100 text-xs text-slate-500 leading-relaxed">
-                <span className="font-semibold text-slate-700">
-                  Prototype enforcement:{' '}
+              <div className="flex items-center justify-between">
+                <span
+                  className={`w-9 h-9 rounded-xl inline-flex items-center justify-center ${rule.accent}`}
+                >
+                  <Icon className="w-4 h-4" />
                 </span>
-                {rule.mechanism}
+                <span className="font-mono text-xs font-semibold text-slate-400">
+                  {rule.index}
+                </span>
               </div>
+              <h2 className="font-sans text-base font-semibold text-slate-900">
+                {rule.title}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {rule.summary}
+              </p>
             </div>
           );
         })}
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-1.5 max-w-2xl">
-          <h2 className="font-display text-xl font-semibold text-slate-900">
-            Live Walkthrough: Agent A Lists &amp; Agent B Introduces Tenant
-          </h2>
-          <p className="text-sm text-slate-600">
-            Inspect 24 Gloucester Road (SW7) listed by Agent A (Cavendish &amp;
-            Moore) with tenant TEN-8412 introduced by Agent B (Borough &amp;
-            Southwark Lettings) under an agreed 50/50 commission split.
-          </p>
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="flex items-center gap-4">
+          {firebaseUser ? (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <AgentMonogram agentId="agent-a" size="md" />
+              <span className="text-slate-400 text-xs">↔</span>
+              <AgentMonogram agentId="agent-b" size="md" />
+            </div>
+          ) : (
+            <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+              <Lock className="w-4 h-4 text-slate-600" />
+            </div>
+          )}
+          <div>
+            <h2 className="font-sans text-base font-semibold text-slate-900">
+              Co-Broking Workflow: Timestamped Commission Split
+            </h2>
+            <p className="text-xs text-slate-600">
+              50/50 agreed commission split · Timestamped TEN-8412 ·{' '}
+              {firebaseUser
+                ? 'Offer Submitted'
+                : 'Agent & agency names visible after sign-in'}
+            </p>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveAgentId('agent-b');
-              setAppArea('agent');
-              setAgentSection('introductions');
-            }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#1B365D] rounded-lg hover:bg-[#142947]"
-          >
-            <span>Inspect as Agent B</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveAgentId('agent-a');
-              setAppArea('agent');
-              setAgentSection('introductions');
-            }}
-            className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200"
-          >
-            Inspect as Agent A
-          </button>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          {firebaseUser ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveAgentId('agent-b');
+                  setAppArea('agent');
+                  setAgentSection('introductions');
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+              >
+                <span>Open Introducing View</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveAgentId('agent-a');
+                  setAppArea('agent');
+                  setAgentSection('introductions');
+                }}
+                className="px-4 py-2 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800"
+              >
+                Open Listing View
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void signInWithGoogle()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#163A6B] rounded-lg hover:bg-[#102B4E]"
+            >
+              <span>Sign In to Open Agent Portal</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
     </div>

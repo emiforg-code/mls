@@ -2,18 +2,25 @@ import React, { useState } from 'react';
 import { ArrowRight, CheckCircle2, Lock } from 'lucide-react';
 import { useNetwork } from '../../context/NetworkContext';
 import { ProgressionStage } from '../../types';
+import { AgentMonogram } from '../AgentMonogram';
+import { CommissionSplitBar } from '../CommissionSplitBar';
 import {
   calculateAnnualisedCommissionEstimate,
   formatCurrency,
   formatCurrencyPcm,
 } from '../../utils/format';
+import { MAX_ADVERTISED_RENT_PCM } from '../../utils/tenancyLaws';
 
-const STAGES: ProgressionStage[] = [
-  'Introduction Logged',
-  'Viewing Completed',
-  'Offer Submitted',
-  'Referencing & Right to Rent',
-  'Tenancy Agreed',
+const STAGES: { stage: ProgressionStage; short: string; accent: string }[] = [
+  { stage: 'Introduction Logged', short: '01. Logged', accent: 'bg-slate-600' },
+  { stage: 'Viewing Completed', short: '02. Viewed', accent: 'bg-purple-600' },
+  { stage: 'Offer Submitted', short: '03. Offer', accent: 'bg-amber-600' },
+  {
+    stage: 'Referencing & Right to Rent',
+    short: '04. Referencing',
+    accent: 'bg-pink-600',
+  },
+  { stage: 'Tenancy Agreed', short: '05. Agreed', accent: 'bg-emerald-600' },
 ];
 
 export const ProgressionView: React.FC = () => {
@@ -35,209 +42,172 @@ export const ProgressionView: React.FC = () => {
   );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-semibold text-slate-900">
-          Offers &amp; Tenancy Progression
-        </h1>
-        <p className="text-sm text-slate-600 mt-1">
-          Track collaborative lets from introduction to signed AST.
-          Commission splits remain locked to the agreed terms.
-        </p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-semibold text-slate-900">
+            Deal Pipeline
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            5-stage tenancy progression · Agreed commission split locked
+            throughout
+          </p>
+        </div>
       </div>
 
-      {/* Stage Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        {STAGES.map((stage, idx) => {
-          const count = relevant.filter((i) => i.stage === stage).length;
+      {/* 5-Column Visual Kanban Board */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 items-start">
+        {STAGES.map((col, colIdx) => {
+          const items = relevant.filter((i) => i.stage === col.stage);
+          const nextStage =
+            colIdx < STAGES.length - 1 ? STAGES[colIdx + 1].stage : null;
+
           return (
             <div
-              key={stage}
-              className="bg-white border border-slate-200 rounded-xl p-4"
+              key={col.stage}
+              className="bg-slate-100/80 border border-slate-200 rounded-xl overflow-hidden flex flex-col min-h-[120px] xl:min-h-[280px]"
             >
-              <p className="font-mono text-[11px] text-slate-400">
-                0{idx + 1}.
-              </p>
-              <p className="text-xs font-semibold text-slate-800 mt-1 leading-snug">
-                {stage}
-              </p>
-              <p className="font-mono text-xl font-semibold text-slate-900 tabular-nums mt-2">
-                {count}
-              </p>
+              <div className="bg-white border-b border-slate-200 px-3.5 py-2.5 flex items-center justify-between">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`w-2 h-2 rounded-sm shrink-0 ${col.accent}`}
+                    aria-hidden="true"
+                  />
+                  <span className="text-xs font-semibold text-slate-900 truncate">
+                    {col.short}
+                  </span>
+                </div>
+                <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums">
+                  {items.length}
+                </span>
+              </div>
+
+              <div className="p-2.5 space-y-2.5 flex-1">
+                {items.length === 0 ? (
+                  <p className="text-[11px] text-slate-400 text-center py-8">
+                    No deals in stage
+                  </p>
+                ) : (
+                  items.map((intro) => {
+                    const prop = properties.find(
+                      (p) => p.id === intro.propertyId
+                    );
+                    const commissionAgreed =
+                      intro.commissionStatus === 'Agreed';
+                    const rentVal =
+                      offerInputs[intro.id] ??
+                      intro.offerRentPcm ??
+                      prop?.rentPcm ??
+                      0;
+                    const estTotalFee = calculateAnnualisedCommissionEstimate(
+                      rentVal,
+                      100
+                    );
+
+                    return (
+                      <div
+                        key={intro.id}
+                        className="bg-white border border-slate-200 rounded-lg p-3 space-y-2.5 shadow-xs"
+                      >
+                        <div className="flex items-center justify-between gap-1 text-[11px]">
+                          <span className="font-mono font-semibold text-slate-800">
+                            {intro.anonymisedTenantRef}
+                          </span>
+                          <span className="font-mono font-semibold text-emerald-700 tabular-nums">
+                            {formatCurrencyPcm(rentVal)}
+                          </span>
+                        </div>
+
+                        <p className="text-xs font-semibold text-slate-900 leading-snug">
+                          {prop?.addressLine}
+                        </p>
+
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                          <div className="flex items-center gap-1.5">
+                            <AgentMonogram agentId={intro.listingAgentId} />
+                            <span>→</span>
+                            <AgentMonogram agentId={intro.introducingAgentId} />
+                          </div>
+                          <span className="font-mono font-medium text-slate-700 tabular-nums">
+                            {formatCurrency(estTotalFee)} fee
+                          </span>
+                        </div>
+
+                        <CommissionSplitBar
+                          listingPercent={intro.splitListingPercent}
+                          introducingPercent={intro.splitIntroducingPercent}
+                          compact
+                        />
+
+                        {!commissionAgreed ? (
+                          <button
+                            type="button"
+                            onClick={() => setAgentSection('introductions')}
+                            className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 bg-amber-100 border border-amber-300 rounded-md hover:bg-amber-200"
+                          >
+                            <Lock className="w-3 h-3" />
+                            <span>Confirm Split First</span>
+                          </button>
+                        ) : nextStage ? (
+                          <div className="space-y-1.5 pt-1">
+                            <input
+                              type="number"
+                              step={50}
+                              max={Math.min(
+                                prop?.rentPcm ?? MAX_ADVERTISED_RENT_PCM,
+                                MAX_ADVERTISED_RENT_PCM
+                              )}
+                              aria-label="Offer rent PCM"
+                              value={rentVal}
+                              onChange={(e) => {
+                                const cap = Math.min(
+                                  prop?.rentPcm ?? MAX_ADVERTISED_RENT_PCM,
+                                  MAX_ADVERTISED_RENT_PCM
+                                );
+                                setOfferInputs((prev) => ({
+                                  ...prev,
+                                  [intro.id]: Math.min(
+                                    Number(e.target.value),
+                                    cap
+                                  ),
+                                }));
+                              }}
+                              className="w-full px-2 py-1 text-xs font-mono border border-slate-200 rounded bg-slate-50"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                advanceProgressionStage(
+                                  intro.id,
+                                  nextStage,
+                                  rentVal
+                                )
+                              }
+                              className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-gradient-to-r from-[#6B1385] to-[#BE185D] rounded-md hover:opacity-95"
+                            >
+                              <span>Advance</span>
+                              <ArrowRight className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Tenancy Agreed</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             </div>
           );
         })}
       </div>
 
-      {relevant.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
-          <p className="text-sm font-medium text-slate-900">
-            No active tenancy progressions for {agents[activeAgentId].agencyName}.
-          </p>
-          <button
-            type="button"
-            onClick={() => setAgentSection('network-search')}
-            className="px-4 py-2 text-xs font-semibold text-white bg-[#1B365D] rounded-lg"
-          >
-            Find Shared Properties
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {relevant.map((intro) => {
-            const prop = properties.find((p) => p.id === intro.propertyId);
-            const listingAgent = agents[intro.listingAgentId];
-            const introducingAgent = agents[intro.introducingAgentId];
-            const currentStageIdx = STAGES.indexOf(intro.stage);
-            const nextStage =
-              currentStageIdx >= 0 && currentStageIdx < STAGES.length - 1
-                ? STAGES[currentStageIdx + 1]
-                : null;
-            const commissionAgreed = intro.commissionStatus === 'Agreed';
-            const rentValue =
-              offerInputs[intro.id] ?? intro.offerRentPcm ?? prop?.rentPcm ?? 0;
-
-            return (
-              <div
-                key={intro.id}
-                className="bg-white border border-slate-200 rounded-xl p-6 space-y-5"
-              >
-                <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span className="font-mono font-semibold text-slate-900">
-                        {intro.anonymisedTenantRef}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{prop?.reference}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        Listing: {listingAgent.code} · Introducing:{' '}
-                        {introducingAgent.code}
-                      </span>
-                    </div>
-                    <h2 className="font-sans text-base font-semibold text-slate-900">
-                      {prop?.addressLine}, {prop?.city}
-                    </h2>
-                    <p className="text-xs text-slate-600">
-                      Guide: {prop ? formatCurrencyPcm(prop.rentPcm) : ''}
-                      {intro.offerRentPcm
-                        ? ` · Submitted Offer: ${formatCurrencyPcm(intro.offerRentPcm)}`
-                        : ''}
-                    </p>
-                  </div>
-
-                  <div className="lg:text-right space-y-1 shrink-0">
-                    <p className="text-xs text-slate-500">
-                      Agreed Fee Split ({intro.splitListingPercent}/
-                      {intro.splitIntroducingPercent})
-                    </p>
-                    <p className="font-mono text-sm font-semibold text-slate-900 tabular-nums">
-                      Listing:{' '}
-                      {formatCurrency(
-                        calculateAnnualisedCommissionEstimate(
-                          rentValue,
-                          intro.splitListingPercent
-                        )
-                      )}{' '}
-                      · Intro:{' '}
-                      {formatCurrency(
-                        calculateAnnualisedCommissionEstimate(
-                          rentValue,
-                          intro.splitIntroducingPercent
-                        )
-                      )}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Illustrative 10% annualised fee benchmark
-                    </p>
-                  </div>
-                </div>
-
-                {/* Progress Bar Steps */}
-                <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
-                  {STAGES.map((stage, idx) => {
-                    const completed = idx <= currentStageIdx;
-                    return (
-                      <div
-                        key={stage}
-                        className={`px-3 py-2 rounded-lg border text-xs flex items-center gap-2 ${
-                          completed
-                            ? 'bg-[#1B365D]/5 border-[#1B365D]/30 text-slate-900 font-semibold'
-                            : 'bg-slate-50 border-slate-200 text-slate-500'
-                        }`}
-                      >
-                        <CheckCircle2
-                          className={`w-3.5 h-3.5 shrink-0 ${
-                            completed ? 'text-[#15803D]' : 'text-slate-300'
-                          }`}
-                        />
-                        <span className="truncate">{stage}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Progression Controls */}
-                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                  {!commissionAgreed ? (
-                    <div className="flex items-center gap-2 text-xs text-amber-800">
-                      <Lock className="w-3.5 h-3.5 shrink-0" />
-                      <span>
-                        Progression locked until listing agent confirms the{' '}
-                        {intro.splitListingPercent}/
-                        {intro.splitIntroducingPercent} commission split.
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2 text-xs text-slate-600">
-                      <label htmlFor={`offer-${intro.id}`}>
-                        Offer Rent (£ pcm):
-                      </label>
-                      <input
-                        id={`offer-${intro.id}`}
-                        type="number"
-                        step={50}
-                        value={rentValue}
-                        onChange={(e) =>
-                          setOfferInputs((prev) => ({
-                            ...prev,
-                            [intro.id]: Number(e.target.value),
-                          }))
-                        }
-                        className="w-28 px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg"
-                      />
-                    </div>
-                  )}
-
-                  {commissionAgreed && nextStage ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        advanceProgressionStage(intro.id, nextStage, rentValue)
-                      }
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#1B365D] rounded-lg hover:bg-[#142947]"
-                    >
-                      <span>Advance to {nextStage}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  ) : commissionAgreed && !nextStage ? (
-                    <span className="text-xs font-semibold text-[#15803D]">
-                      Tenancy Agreed &amp; Completed
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setAgentSection('introductions')}
-                      className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200"
-                    >
-                      Review Commission Terms
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+      {relevant.length === 0 && (
+        <div className="text-center text-xs text-slate-500">
+          Active agency: {agents[activeAgentId].agencyName}
         </div>
       )}
     </div>
