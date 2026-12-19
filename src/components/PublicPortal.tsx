@@ -65,7 +65,6 @@ export const PublicPortal: React.FC = () => {
     agents,
     selectedPublicPropertyId,
     setSelectedPublicPropertyId,
-    setAppArea,
     openGuideArticle,
     firebaseUser,
   } = useNetwork();
@@ -755,8 +754,8 @@ export const PublicPortal: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Map Jump + Landlord Action in Blue Side Rail */}
-                  <div className="pt-4 border-t border-blue-300/20 space-y-2.5">
+                  {/* Map Jump in Blue Side Rail */}
+                  <div className="pt-4 border-t border-blue-300/20">
                     <button
                       type="button"
                       onClick={() => {
@@ -778,23 +777,6 @@ export const PublicPortal: React.FC = () => {
                       </span>
                       <ArrowRight className="w-3.5 h-3.5 text-sky-200" />
                     </button>
-
-                    <div className="bg-[#0E2646]/70 border border-blue-300/25 rounded-xl p-3.5 space-y-2">
-                      <p className="text-[11px] tracking-[0.1em] uppercase text-sky-200 font-semibold">
-                        Are You a Landlord?
-                      </p>
-                      <p className="text-xs text-blue-100 leading-relaxed">
-                        Instruct one trusted agent and reach tenants across
-                        partner agencies.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setAppArea('landlords')}
-                        className="w-full py-2 px-3 rounded-lg bg-white text-[#0E2646] text-xs font-semibold hover:bg-blue-50 transition-colors"
-                      >
-                        Offer a Rental Listing →
-                      </button>
-                    </div>
                   </div>
                 </div>
               </aside>

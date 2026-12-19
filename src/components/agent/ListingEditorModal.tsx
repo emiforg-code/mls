@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Lock, X } from 'lucide-react';
 import { useNetwork } from '../../context/NetworkContext';
 import { AgentId, PropertyListing, PropertyType, SharingScope } from '../../types';
-import { CommissionSplitBar } from '../CommissionSplitBar';
+import { CommissionSplitSelector } from '../CommissionSplitBar';
 import { calculateAnnualisedCommissionEstimate } from '../../utils/format';
 import {
   clampAdvertisedRentPcm,
@@ -623,32 +623,18 @@ export const ListingEditorModal: React.FC<ListingEditorModalProps> = ({
 
               <div
                 className={
-                  sharingScope !== 'Private'
-                    ? 'pt-2 border-t border-purple-200 space-y-2.5'
-                    : 'space-y-2.5'
+                  sharingScope !== 'Private' ? 'pt-2 border-t border-purple-200' : ''
                 }
               >
-                <p className="text-xs font-semibold text-purple-950">
-                  Partner Commission Offered ({splitIntroducing}% Introducing
-                  Partner)
-                </p>
-                <CommissionSplitBar
+                <CommissionSplitSelector
                   listingPercent={splitListing}
-                  introducingPercent={splitIntroducing}
+                  onChangeListingPercent={setSplitListing}
                   estimatedTotalFee={calculateAnnualisedCommissionEstimate(
                     rentPcm,
                     100
                   )}
                   theme="purple"
-                />
-                <input
-                  type="range"
-                  min={30}
-                  max={70}
-                  step={5}
-                  value={splitListing}
-                  onChange={(e) => setSplitListing(Number(e.target.value))}
-                  className="w-full accent-pink-600"
+                  title="Partner Commission Split Offered"
                 />
               </div>
             </div>

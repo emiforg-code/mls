@@ -304,16 +304,18 @@ export const PublicPropertyDetail: React.FC<PublicPropertyDetailProps> = ({
                 <span>Book Viewing (Demo)</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setAppArea('agent');
-                  setAgentSection('network-search');
-                }}
-                className="w-full px-4 py-2.5 text-xs font-semibold text-[#163A6B] bg-blue-50 border border-blue-200 rounded-xl hover:bg-blue-100 transition-colors"
-              >
-                Partner Agent? Introduce Tenant in Portal →
-              </button>
+              {firebaseUser && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppArea('agent');
+                    setAgentSection('network-search');
+                  }}
+                  className="w-full px-4 py-2.5 text-xs font-semibold text-[#163A6B] bg-blue-50 border border-blue-200 rounded-xl hover:bg-blue-100 transition-colors"
+                >
+                  Partner Agent? Introduce Tenant in Portal →
+                </button>
+              )}
 
               {firebaseUser && property.sourceUrl && (
                 <a

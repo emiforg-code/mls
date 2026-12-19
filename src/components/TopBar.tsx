@@ -50,7 +50,7 @@ export const TopBar: React.FC = () => {
           <button
             type="button"
             onClick={() => navigateTo('public')}
-            className={`py-1.5 text-sm sm:text-base whitespace-nowrap shrink-0 border-b-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D70B8] ${
+            className={`py-1.5 text-sm sm:text-base whitespace-nowrap shrink-0 border-b-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D70B8] cursor-pointer ${
               appArea === 'public'
                 ? 'border-sky-300 text-white font-semibold'
                 : isLandlordArea
@@ -61,34 +61,6 @@ export const TopBar: React.FC = () => {
             }`}
           >
             {appArea === 'public' ? 'Find a Home' : '← Find a Home'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigateTo('landlords')}
-            className={`py-1.5 text-sm sm:text-base whitespace-nowrap shrink-0 border-b-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D70B8] ${
-              isLandlordArea
-                ? 'border-[#1D70B8] text-[#1D70B8] font-bold'
-                : isAgentArea
-                ? 'border-transparent text-blue-100 hover:text-white hover:border-white font-semibold'
-                : 'border-transparent text-blue-200 hover:text-white hover:border-sky-300 font-medium'
-            }`}
-          >
-            List as Landlord
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigateTo('agent')}
-            className={`py-1.5 px-3 rounded-md text-sm sm:text-base whitespace-nowrap shrink-0 font-bold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDD00] ${
-              isAgentArea
-                ? 'bg-[#FFDD00] text-black'
-                : isLandlordArea
-                ? 'bg-[#0B1F3A] text-[#FFDD00] hover:bg-black'
-                : 'bg-[#FFDD00] text-black hover:bg-yellow-300'
-            }`}
-          >
-            Agent Portal
           </button>
         </nav>
       </div>

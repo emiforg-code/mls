@@ -3,7 +3,7 @@ import { AlertCircle, Check, Lock, X } from 'lucide-react';
 import { useNetwork } from '../../context/NetworkContext';
 import { PropertyListing } from '../../types';
 import { AgentMonogram } from '../AgentMonogram';
-import { CommissionSplitBar } from '../CommissionSplitBar';
+import { CommissionSplitSelector } from '../CommissionSplitBar';
 import {
   calculateAnnualisedCommissionEstimate,
   formatCurrencyPcm,
@@ -131,22 +131,13 @@ export const IntroductionModal: React.FC<IntroductionModalProps> = ({
             />
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-            <CommissionSplitBar
-              listingPercent={splitListing}
-              introducingPercent={splitIntroducing}
-              estimatedTotalFee={estTotalFee}
-            />
-            <input
-              type="range"
-              min={30}
-              max={70}
-              step={5}
-              value={splitListing}
-              onChange={(e) => setSplitListing(Number(e.target.value))}
-              className="w-full accent-blue-600"
-            />
-          </div>
+          <CommissionSplitSelector
+            listingPercent={splitListing}
+            onChangeListingPercent={setSplitListing}
+            estimatedTotalFee={estTotalFee}
+            theme="blue"
+            title="Proposed Commission Split"
+          />
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">

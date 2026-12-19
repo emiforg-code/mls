@@ -4,6 +4,8 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  Clock,
+  FileCheck2,
   Lock,
   LogIn,
   LogOut,
@@ -12,8 +14,12 @@ import {
 } from 'lucide-react';
 import { useNetwork } from '../context/NetworkContext';
 import { AgentId, PropertyListing, PropertyType, SharingScope } from '../types';
-import { CommissionSplitBar } from './CommissionSplitBar';
+import { CommissionSplitSelector } from './CommissionSplitBar';
 import { PropertyImage } from './PropertyImage';
+import {
+  HeroSplitListingVisual,
+  SplitMathsShowcase,
+} from './SplitMathsShowcase';
 import {
   calculateAnnualisedCommissionEstimate,
   formatCurrencyPcm,
@@ -226,30 +232,66 @@ export const LandlordsPortal: React.FC = () => {
 
   return (
     <div className="bg-white text-black">
-      {/* Separated White + HEX #1D70B8 Landlord Header */}
+      {/* Separated White + HEX #1D70B8 Landlord Hero & Free Offer */}
       <section className="bg-white border-b-4 border-[#1D70B8]">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-10 sm:py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7 space-y-5">
-            <span className="inline-block px-3.5 py-1.5 text-sm font-bold uppercase tracking-wider text-white bg-[#1D70B8]">
-              Landlord Portal · White &amp; Statutory Blue Access
-            </span>
-            <h1 className="font-display text-4xl sm:text-5xl font-bold text-black leading-[1.12] [text-wrap:balance]">
-              Instruct one trusted UK agency. Reach tenants across the whole network.
+          <div className="lg:col-span-7 space-y-6">
+            <p className="text-sm font-bold tracking-wider uppercase text-[#1D70B8]">
+              Landlord Portal · Free Onboarding · Units Priority
+            </p>
+            <h1 className="font-display text-4xl sm:text-5xl font-bold text-black leading-[1.1] [text-wrap:balance]">
+              Register for free. Instruct one agency and work on an agreed
+              commission split.
             </h1>
             <p className="text-lg sm:text-xl text-black leading-relaxed max-w-2xl">
-              Keep a single UK-regulated letting agent for keys, viewings,
-              safety certificates, and tenancy agreements—while vetted partner
-              agencies introduce qualified tenants under a transparent commission
-              split.
+              Instead of signing multiple-agency contracts or answering dozens
+              of cold calls, you keep <strong>one UK-regulated lead agent</strong>{' '}
+              for keys, referencing, and contracts—while vetted partner agencies
+              introduce qualified tenants under your agreed commission split.
             </p>
-            <div className="flex flex-wrap items-center gap-4 pt-1 text-base font-bold text-black">
-              <span className="inline-flex items-center gap-2 px-4 py-2 border-2 border-[#1D70B8] bg-white">
+
+            {/* Clear Landlord Onboarding & Units Priority Offer Box */}
+            <div className="bg-[#F3F8FD] border-2 border-black p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#1D70B8]">
+                  Free Onboarding · Agreed Split · Units Priority
+                </p>
+                <p className="text-lg sm:text-xl font-bold text-black">
+                  Register for Free — Work Upon Agreed Split
+                </p>
+                <p className="text-sm sm:text-base text-black leading-relaxed max-w-xl">
+                  Free registration and onboarding with zero upfront fee. Each
+                  property unit gets first-to-list priority so duplicate copies
+                  are blocked, and collaboration works strictly on your agreed
+                  commission split.
+                </p>
+              </div>
+              <div className="shrink-0 bg-[#FFDD00] text-black px-5 py-3 border-2 border-black text-center">
+                <p className="font-mono text-xl font-bold">Free Onboarding</p>
+                <p className="text-xs font-bold uppercase">
+                  Units Priority · Agreed Split
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-6 pt-1 text-base font-bold text-black">
+              <span className="inline-flex items-center gap-2">
                 <Lock className="w-5 h-5 text-[#1D70B8]" />
-                <span>Zero Public Landlord Details</span>
+                <span>Private Contact Details</span>
               </span>
-              <span className="inline-flex items-center gap-2 px-4 py-2 border-2 border-[#1D70B8] bg-white">
+              <span aria-hidden="true" className="text-slate-400">
+                ·
+              </span>
+              <span className="inline-flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-[#1D70B8]" />
-                <span>Rent Cap £7,500 pcm · 5-Wk Deposit</span>
+                <span>Assured Periodic Tenancy Compliant</span>
+              </span>
+              <span aria-hidden="true" className="text-slate-400">
+                ·
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <Clock className="w-5 h-5 text-[#1D70B8]" />
+                <span>2-Minute Setup</span>
               </span>
             </div>
           </div>
@@ -259,7 +301,7 @@ export const LandlordsPortal: React.FC = () => {
             <div className="border-b-2 border-[#1D70B8] pb-3 flex items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#1D70B8]">
-                  Separated Landlord Login
+                  Free Onboarding · Agreed Split
                 </p>
                 <h2 className="font-display text-2xl sm:text-3xl font-bold text-black mt-0.5">
                   Landlord Sign In
@@ -271,10 +313,34 @@ export const LandlordsPortal: React.FC = () => {
             {!firebaseUser ? (
               <div className="space-y-4">
                 <p className="text-base sm:text-lg text-black leading-relaxed">
-                  Sign in as a <strong>Landlord</strong> to save your private
-                  landlord profile, track your instructed agency, and submit
-                  rental instructions under UK Renters’ Rights Act protection.
+                  Register for free as a <strong>Landlord</strong> to complete
+                  free onboarding, instruct a single UK lead agency, and
+                  collaborate on an agreed commission split.
                 </p>
+
+                <ul className="space-y-2 text-sm sm:text-base text-black border-y border-slate-200 py-3.5">
+                  <li className="flex items-start gap-2">
+                    <Check className="w-5 h-5 text-[#1D70B8] shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Free registration &amp; onboarding</strong> — get
+                      started with zero upfront cost
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="w-5 h-5 text-[#1D70B8] shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Work upon agreed split</strong> — clear partner
+                      commission agreed upfront
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="w-5 h-5 text-[#1D70B8] shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Units priority</strong> — first unit uploaded
+                      keeps priority with no duplicates
+                    </span>
+                  </li>
+                </ul>
 
                 {authError && (
                   <div className="p-3.5 border-2 border-black bg-[#FFDD00] text-black text-sm font-bold">
@@ -292,7 +358,7 @@ export const LandlordsPortal: React.FC = () => {
                   <span>
                     {authLoading
                       ? 'Connecting to Google...'
-                      : 'Sign In as Landlord with Google'}
+                      : 'Register Free as Landlord with Google'}
                   </span>
                 </button>
 
@@ -354,7 +420,7 @@ export const LandlordsPortal: React.FC = () => {
               <form onSubmit={handleLandlordRegister} className="space-y-3.5">
                 <p className="text-base text-black font-medium">
                   Signed in as <strong>{firebaseUser.email}</strong>. Save your
-                  private Landlord account below:
+                  free private Landlord account below:
                 </p>
 
                 <div>
@@ -456,7 +522,7 @@ export const LandlordsPortal: React.FC = () => {
                     <span>
                       {landlordRegBusy
                         ? 'Saving Landlord Account...'
-                        : 'Save Landlord Account'}
+                        : 'Save Free Landlord Account'}
                     </span>
                   </button>
                   <button
@@ -473,13 +539,140 @@ export const LandlordsPortal: React.FC = () => {
         </div>
       </section>
 
+      {/* Ease of Use: 3 Simple Steps + The Landlord Offer Explained */}
+      <section className="bg-[#F3F8FD] border-b-2 border-black">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-12 space-y-10">
+          <div className="max-w-3xl space-y-2">
+            <p className="text-sm font-bold uppercase tracking-wider text-[#1D70B8]">
+              Free Onboarding · Units Priority · Agreed Split
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold text-black [text-wrap:balance]">
+              How easy it is to let your home across the network
+            </h2>
+            <p className="text-base sm:text-lg text-black leading-relaxed">
+              Register for free, keep one trusted managing agency, and work upon
+              an agreed commission split with protected unit priority.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {[
+              {
+                step: '01.',
+                title: 'Register for Free (Free Onboarding)',
+                summary:
+                  'Sign in with Google and complete free onboarding in seconds with zero upfront joining cost.',
+              },
+              {
+                step: '02.',
+                title: 'Lock In Your Units Priority',
+                summary:
+                  'Submit your property once—the first listing uploaded for a unit keeps priority while duplicate uploads are blocked.',
+              },
+              {
+                step: '03.',
+                title: 'Work Upon Agreed Split',
+                summary:
+                  'Set your partner commission split upfront, appoint one UK-regulated agency, and keep personal contacts private.',
+              },
+            ].map((item) => (
+              <div
+                key={item.step}
+                className="bg-white border-2 border-black p-6 space-y-2.5"
+              >
+                <p className="font-mono text-xl font-bold text-[#1D70B8] tabular-nums">
+                  {item.step}
+                </p>
+                <h3 className="text-xl font-bold text-black">{item.title}</h3>
+                <p className="text-base text-black leading-relaxed">
+                  {item.summary}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {/* PropSplit-style Clear "What a split is actually worth" Interactive Breakdown */}
+          <SplitMathsShowcase
+            selectedListingPercent={listingAgentPct}
+            onSelectListingPercent={(nextListing) =>
+              setPartnerCommissionPct(100 - nextListing)
+            }
+            eyebrow="Agreed Commission Split · 0% Platform Cut"
+            heading="See how simple the split is"
+          />
+
+          {/* Landlord Offer Table + Live Property Share Visual */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
+            <div className="lg:col-span-7 bg-white border-2 border-black p-6 sm:p-7 space-y-4">
+              <div className="flex items-center justify-between gap-2 border-b-2 border-slate-200 pb-3">
+                <h3 className="font-display text-2xl font-bold text-black">
+                  Why landlords register on mols.network
+                </h3>
+                <FileCheck2 className="w-6 h-6 text-[#1D70B8] shrink-0" />
+              </div>
+              <div className="divide-y divide-slate-200 text-base text-black">
+                <div className="py-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                  <span className="font-bold">Registration &amp; Onboarding</span>
+                  <span className="font-mono font-bold text-[#1D70B8]">
+                    Free Registration &amp; Free Onboarding
+                  </span>
+                </div>
+                <div className="py-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                  <span className="font-bold">Commercial Terms</span>
+                  <span>Work Upon Agreed Commission Split</span>
+                </div>
+                <div className="py-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                  <span className="font-bold">Units Priority</span>
+                  <span>
+                    First-to-list priority per unit (repeated listings blocked)
+                  </span>
+                </div>
+                <div className="py-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                  <span className="font-bold">Tenancy &amp; Deposit Rules</span>
+                  <span>
+                    Assured Periodic Tenancy · 5-Week Statutory Deposit Cap
+                  </span>
+                </div>
+                <div className="pt-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                  <span className="font-bold">Landlord Contact Privacy</span>
+                  <span>Zero public exposure of phone, email, or name</span>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <a
+                  href="#landlord-instruction-form"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm sm:text-base font-bold text-black bg-[#FFDD00] hover:bg-yellow-300 border-2 border-black transition-colors"
+                >
+                  <span>Register &amp; Submit Unit Below</span>
+                  <ArrowRight className="w-4 h-4" />
+                </a>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5">
+              <HeroSplitListingVisual
+                listingPercent={listingAgentPct}
+                rentPcm={rentPcm}
+                onSelectListingPercent={(nextListing) =>
+                  setPartnerCommissionPct(100 - nextListing)
+                }
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Main 2-Column Landlord Content */}
-      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left: 3 Core Landlord Benefits + Participating UK Agencies */}
+      <section
+        id="landlord-instruction-form"
+        className="max-w-[1360px] mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+      >
+        {/* Left: 3 Core Landlord Benefits */}
         <div className="lg:col-span-5 space-y-6">
           <div className="bg-white border-2 border-black p-6 sm:p-7 space-y-5">
             <h2 className="font-display text-3xl font-bold text-black">
-              Why UK landlords list on mols.network
+              What stays protected for you
             </h2>
 
             <div className="space-y-5">
@@ -536,10 +729,10 @@ export const LandlordsPortal: React.FC = () => {
         <div className="lg:col-span-7 bg-white border-2 border-black p-6 sm:p-8 space-y-6">
           <div>
             <p className="text-sm font-bold text-[#1D70B8] uppercase tracking-wider">
-              Submit a Rental Property Instruction
+              Free Onboarding · Units Priority · Takes 2 Minutes
             </p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-black mt-1">
-              Offer your rental listing &amp; set partner commission
+              Offer your rental listing &amp; set agreed split
             </h2>
           </div>
 
@@ -608,7 +801,7 @@ export const LandlordsPortal: React.FC = () => {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="p-4 bg-[#F3F8FD] border-l-4 border-[#1D70B8] text-base text-black font-medium">
+              <div className="p-4 bg-[#F3F8FD] border-2 border-[#1D70B8] text-base text-black font-medium">
                 Statutory Compliance Notice: Do not include personal landlord
                 phone numbers or email addresses in public property notes.
               </div>
@@ -781,34 +974,18 @@ export const LandlordsPortal: React.FC = () => {
                 </div>
 
                 {/* Partner Commission Offered */}
-                <div className="sm:col-span-2 bg-[#F3F8FD] border-2 border-[#1D70B8] p-5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-base font-bold text-black">
-                      Partner Commission Offered
-                    </span>
-                    <span className="font-mono text-base font-bold text-[#1D70B8]">
-                      {partnerCommissionPct}% to Introducing Partner
-                    </span>
-                  </div>
-                  <CommissionSplitBar
+                <div className="sm:col-span-2">
+                  <CommissionSplitSelector
                     listingPercent={listingAgentPct}
-                    introducingPercent={partnerCommissionPct}
+                    onChangeListingPercent={(nextListing) =>
+                      setPartnerCommissionPct(100 - nextListing)
+                    }
                     estimatedTotalFee={calculateAnnualisedCommissionEstimate(
                       rentPcm,
                       100
                     )}
                     theme="blue"
-                  />
-                  <input
-                    type="range"
-                    min={30}
-                    max={70}
-                    step={5}
-                    value={partnerCommissionPct}
-                    onChange={(e) =>
-                      setPartnerCommissionPct(Number(e.target.value))
-                    }
-                    className="w-full accent-[#1D70B8]"
+                    title="Set Agreed Commission Split"
                   />
                 </div>
               </div>
