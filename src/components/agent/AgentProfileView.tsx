@@ -11,7 +11,7 @@ export const AgentProfileView: React.FC = () => {
     registeredPrivateProfile,
     updateAgentProfile,
   } = useNetwork();
-  const profile = agents[activeAgentId];
+  const profile = agents[activeAgentId] ?? Object.values(agents)[0];
   const isCloudOwner = Boolean(
     profile.isRegisteredAccount && firebaseUser?.uid === activeAgentId
   );
@@ -148,9 +148,17 @@ export const AgentProfileView: React.FC = () => {
       setSavedNotice(true);
       setTimeout(() => setSavedNotice(false), 3000);
     } catch (err) {
-      setSaveError(
-        err instanceof Error ? err.message : 'Unable to save agency profile.'
-      );
+      let readable =
+        err instanceof Error ? err.message : 'Unable to save agency profile.';
+      try {
+        const parsed = JSON.parse(readable) as { error?: string };
+        if (parsed && typeof parsed.error === 'string') {
+          readable = parsed.error;
+        }
+      } catch {
+        // plain string message
+      }
+      setSaveError(readable);
     } finally {
       setSaving(false);
     }

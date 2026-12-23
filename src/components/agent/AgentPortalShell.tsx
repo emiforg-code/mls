@@ -117,16 +117,23 @@ export const AgentPortalShell: React.FC = () => {
 
   // Panel (sidebar + workspace toolbar) is displayed ONLY after login & onboarding
   if (showOnboardingOverlay) {
-    if (!firebaseUser) {
-      return <AgentAuthOnboarding />;
-    }
     return (
-      <div className="min-h-[calc(100vh-4rem)] bg-[#F4F7FB] py-8 sm:py-12 px-4 sm:px-6">
+      <div
+        className={
+          firebaseUser
+            ? 'min-h-[calc(100vh-4rem)] bg-[#F4F7FB] py-8 sm:py-12 px-4 sm:px-6'
+            : 'bg-white'
+        }
+      >
         <AgentAuthOnboarding
-          onDismissToDemo={() => {
-            setAuthGateRequested(false);
-            setDemoPreviewBypass(true);
-          }}
+          onDismissToDemo={
+            firebaseUser
+              ? () => {
+                  setAuthGateRequested(false);
+                  setDemoPreviewBypass(true);
+                }
+              : undefined
+          }
         />
       </div>
     );

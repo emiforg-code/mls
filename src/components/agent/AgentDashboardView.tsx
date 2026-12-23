@@ -23,7 +23,7 @@ export const AgentDashboardView: React.FC = () => {
     respondToCommissionSplit,
   } = useNetwork();
 
-  const currentAgent = agents[activeAgentId];
+  const currentAgent = agents[activeAgentId] ?? Object.values(agents)[0];
   const myListings = properties.filter((p) => p.listingAgentId === activeAgentId);
   const sharedByOthers = properties.filter(
     (p) =>

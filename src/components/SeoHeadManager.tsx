@@ -69,9 +69,9 @@ export const SeoHeadManager: React.FC = () => {
       };
     } else {
       meta = {
-        title: 'mols.network — UK Lettings, Rentals & Tenancy FAQ',
+        title: 'mols.network — Lettings MLS & Rental Listings',
         description:
-          'Search curated UK rental homes up to £7,500 pcm on Assured Periodic Tenancies and explore our Renters’ Rights Act, deposit cap, and renting guides.',
+          'A portal MLS where letting agents share open rental listings and offer each other a fee to cooperate. Connect offices, agree fee splits, and let homes faster.',
       };
     }
 

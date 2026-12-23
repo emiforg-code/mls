@@ -207,48 +207,56 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const loadCloudState = useCallback(async (user: User | null) => {
     const admin = Boolean(user?.emailVerified && isAdminEmail(user?.email));
-    try {
-      const [dirAgencies, publicListings] = await Promise.all([
-        fetchDirectoryAgencies(admin),
-        fetchPublicVerifiedListings(),
-      ]);
 
-      const agencyMap: Record<string, AgentProfile> = {};
-      for (const a of dirAgencies) {
-        agencyMap[a.id] = a;
-      }
+    const [dirRes, publicRes] = await Promise.allSettled([
+      fetchDirectoryAgencies(admin),
+      fetchPublicVerifiedListings(),
+    ]);
 
-      if (user) {
-        const [ownAgency, ownPrivate, agentListings] = await Promise.all([
+    const dirAgencies = dirRes.status === 'fulfilled' ? dirRes.value : [];
+    const publicListings = publicRes.status === 'fulfilled' ? publicRes.value : [];
+
+    const agencyMap: Record<string, AgentProfile> = {};
+    for (const a of dirAgencies) {
+      agencyMap[a.id] = a;
+    }
+
+    if (user) {
+      const [ownAgencyRes, ownPrivateRes, agentListingsRes] =
+        await Promise.allSettled([
           fetchOwnAgencyProfile(user.uid),
           fetchOwnAgencyPrivateProfile(user.uid),
           fetchAgentAccessibleListings(user.uid, admin),
         ]);
 
-        if (ownAgency) {
-          agencyMap[ownAgency.id] = ownAgency;
-          setRegisteredAgency(ownAgency);
-          setActiveAgentId(ownAgency.id);
-        } else {
-          setRegisteredAgency(null);
-        }
-        setRegisteredPrivateProfile(ownPrivate);
+      const ownAgency =
+        ownAgencyRes.status === 'fulfilled' ? ownAgencyRes.value : null;
+      const ownPrivate =
+        ownPrivateRes.status === 'fulfilled' ? ownPrivateRes.value : null;
+      const agentListings =
+        agentListingsRes.status === 'fulfilled' ? agentListingsRes.value : [];
 
-        const mergedListings = new Map<string, PropertyListing>();
-        for (const p of [...agentListings, ...publicListings]) {
-          mergedListings.set(p.id, p);
-        }
-        setCloudProperties(Array.from(mergedListings.values()));
-      } else {
+      if (ownAgency) {
+        agencyMap[ownAgency.id] = ownAgency;
+        setRegisteredAgency(ownAgency);
+        setActiveAgentId(ownAgency.id);
+      } else if (ownAgencyRes.status === 'fulfilled') {
         setRegisteredAgency(null);
-        setRegisteredPrivateProfile(null);
-        setCloudProperties(publicListings);
       }
+      setRegisteredPrivateProfile(ownPrivate);
 
-      setCloudAgencies(agencyMap);
-    } catch (err) {
-      console.error('Failed to sync cloud directory/listings:', err);
+      const mergedListings = new Map<string, PropertyListing>();
+      for (const p of [...agentListings, ...publicListings]) {
+        mergedListings.set(p.id, p);
+      }
+      setCloudProperties(Array.from(mergedListings.values()));
+    } else {
+      setRegisteredAgency(null);
+      setRegisteredPrivateProfile(null);
+      setCloudProperties(publicListings);
     }
+
+    setCloudAgencies(agencyMap);
   }, []);
 
   useEffect(() => {
@@ -268,8 +276,7 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
     setAuthLoading(true);
     setAuthError(null);
     try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      await loadCloudState(cred.user);
+      await signInWithPopup(auth, googleProvider);
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Unable to sign in with Google.';
@@ -283,6 +290,10 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
       } else if (msg.includes('unauthorized-domain')) {
         setAuthError(
           'This domain is not yet authorised in Firebase Authentication. Add your custom domain (mols.network) in Firebase Console → Authentication → Settings → Authorised domains.'
+        );
+      } else if (msg.includes('operation-not-supported-in-this-environment')) {
+        setAuthError(
+          'Google pop-up sign-in is blocked in this embedded browser view. Open the site directly in a full browser tab to sign in.'
         );
       } else if (!msg.includes('cancelled-popup-request')) {
         setAuthError(msg);
@@ -338,12 +349,25 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
       });
       return { ok: true };
     } catch (err) {
+      let readable =
+        err instanceof Error
+          ? err.message
+          : 'Unable to save agency registration.';
+      try {
+        const parsed = JSON.parse(readable) as { error?: string };
+        if (parsed && typeof parsed.error === 'string') {
+          readable = parsed.error;
+        }
+      } catch {
+        // plain string message
+      }
+      if (readable.includes('Missing or insufficient permissions')) {
+        readable =
+          'Could not save your profile due to missing permissions. Please verify all required fields and try again.';
+      }
       return {
         ok: false,
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Unable to save agency registration.',
+        error: readable,
       };
     }
   };

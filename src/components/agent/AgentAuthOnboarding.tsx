@@ -117,6 +117,7 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
       setAgentName((prev) => prev || firebaseUser.displayName || '');
       setContactEmail((prev) => prev || firebaseUser.email || '');
       setComplianceOfficerName((prev) => prev || firebaseUser.displayName || '');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [firebaseUser]);
 
@@ -545,6 +546,11 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
               Join verified letting agents and property managers inside your
               private agency workspace.
             </p>
+            {authError && (
+              <div className="bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-sm font-medium text-amber-950 text-left">
+                {authError}
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
               <button
                 type="button"
@@ -577,8 +583,8 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
   /* Step 2: Simple 60-Second Agency Setup (Post-Login)                        */
   /* -------------------------------------------------------------------------- */
   return (
-    <div className="max-w-2xl mx-auto bg-white text-black border-2 border-[#0B1F3A] shadow-md overflow-hidden">
-      <div className="bg-[#0B1F3A] text-white px-6 sm:px-8 py-5 border-b-4 border-[#FFDD00] flex flex-wrap items-center justify-between gap-4">
+    <div className="max-w-2xl mx-auto bg-white text-[#0B1F3A] border border-slate-200 rounded-2xl shadow-lg overflow-hidden">
+      <div className="bg-[#0B1F3A] text-white px-6 sm:px-8 py-6 border-b-4 border-[#FFDD00] flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-[#FFDD00]">
             Quick Sign-Up · Step 2 of 2
@@ -588,7 +594,7 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
           </h1>
           <p className="text-xs sm:text-sm text-blue-100 mt-1">
             Signed in as{' '}
-            <span className="font-bold text-[#FFDD00]">
+            <span className="font-semibold text-[#FFDD00]">
               {firebaseUser.email}
             </span>
           </p>
@@ -599,7 +605,7 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
             <button
               type="button"
               onClick={onDismissToDemo}
-              className="px-3 py-1.5 text-xs font-bold text-black bg-[#FFDD00] border border-black hover:bg-[#f2d000]"
+              className="px-3.5 py-1.5 text-xs font-bold text-black bg-[#FFDD00] rounded-full hover:bg-[#f2d000] transition-colors cursor-pointer"
             >
               Skip to Demo
             </button>
@@ -607,14 +613,14 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
           <button
             type="button"
             onClick={() => void signOutAgent()}
-            className="px-3 py-1.5 text-xs font-bold text-white bg-black border border-white/30 hover:bg-slate-900"
+            className="px-3.5 py-1.5 text-xs font-semibold text-white bg-white/10 border border-white/25 rounded-full hover:bg-white/20 transition-colors cursor-pointer"
           >
             Sign Out
           </button>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-5 text-black">
+      <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-5 text-slate-900">
         {/* Compact Role & Jurisdiction Row */}
         <div className="grid grid-cols-3 gap-2">
           {ROLE_OPTIONS.map((role) => {
@@ -624,10 +630,10 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
                 key={role.id}
                 type="button"
                 onClick={() => handleRoleSelect(role.id)}
-                className={`py-2.5 px-3 text-xs sm:text-sm font-bold border-2 transition-colors cursor-pointer ${
+                className={`py-2.5 px-3 text-xs sm:text-sm font-semibold rounded-xl border transition-colors cursor-pointer ${
                   selected
-                    ? 'bg-[#FFDD00] text-black border-black'
-                    : 'bg-white text-black border-slate-300 hover:border-black'
+                    ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
+                    : 'bg-white text-slate-700 border-slate-300 hover:border-[#0B1F3A]'
                 }`}
               >
                 {role.title}
@@ -641,10 +647,10 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
             <button
               type="button"
               onClick={() => handleJurisdictionChange('UK')}
-              className={`p-3 border-2 text-left flex items-center gap-2 text-sm font-bold cursor-pointer ${
+              className={`p-3 rounded-xl border text-left flex items-center gap-2 text-sm font-semibold cursor-pointer transition-colors ${
                 jurisdictionType === 'UK'
-                  ? 'border-[#0B1F3A] bg-[#F4F7FB]'
-                  : 'border-slate-300 hover:border-black'
+                  ? 'border-[#0B1F3A] bg-[#F4F7FB] text-[#0B1F3A]'
+                  : 'border-slate-300 text-slate-700 hover:border-[#0B1F3A]'
               }`}
             >
               <Building2 className="w-4 h-4 text-[#0B1F3A] shrink-0" />
@@ -653,10 +659,10 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
             <button
               type="button"
               onClick={() => handleJurisdictionChange('International')}
-              className={`p-3 border-2 text-left flex items-center gap-2 text-sm font-bold cursor-pointer ${
+              className={`p-3 rounded-xl border text-left flex items-center gap-2 text-sm font-semibold cursor-pointer transition-colors ${
                 jurisdictionType === 'International'
-                  ? 'border-[#0B1F3A] bg-[#F4F7FB]'
-                  : 'border-slate-300 hover:border-black'
+                  ? 'border-[#0B1F3A] bg-[#F4F7FB] text-[#0B1F3A]'
+                  : 'border-slate-300 text-slate-700 hover:border-[#0B1F3A]'
               }`}
             >
               <Globe2 className="w-4 h-4 text-[#0B1F3A] shrink-0" />
@@ -665,10 +671,10 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
           </div>
         )}
 
-        {/* Essential 6 Fields */}
+        {/* Essential Fields */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-bold text-black mb-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               {isLandlordRole ? 'Portfolio / Title *' : 'Agency Name *'}
             </label>
             <input
@@ -681,12 +687,12 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
                   ? 'e.g. Kensington Portfolio'
                   : 'e.g. Mayfair Lettings Ltd'
               }
-              className="w-full px-3 py-2.5 text-sm text-black border-2 border-black bg-white"
+              className="w-full px-3.5 py-2.5 text-sm text-slate-900 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#1D70B8]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-black mb-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               Your Full Name *
             </label>
             <input
@@ -695,18 +701,18 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
               value={agentName}
               onChange={(e) => setAgentName(e.target.value)}
               placeholder="Your full name"
-              className="w-full px-3 py-2.5 text-sm text-black border-2 border-black bg-white"
+              className="w-full px-3.5 py-2.5 text-sm text-slate-900 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#1D70B8]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-black mb-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               Country *
             </label>
             <select
               value={countryCode}
               onChange={(e) => handleCountrySelect(e.target.value)}
-              className="w-full px-3 py-2.5 text-sm text-black border-2 border-black bg-white"
+              className="w-full px-3.5 py-2.5 text-sm text-slate-900 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#1D70B8]"
             >
               {COUNTRY_OPTIONS.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -717,7 +723,7 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-black mb-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               City / Region *
             </label>
             <input
@@ -725,12 +731,12 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
               required
               value={region}
               onChange={(e) => setRegion(e.target.value)}
-              className="w-full px-3 py-2.5 text-sm text-black border-2 border-black bg-white"
+              className="w-full px-3.5 py-2.5 text-sm text-slate-900 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#1D70B8]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-black mb-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               Business Email *
             </label>
             <input
@@ -738,12 +744,12 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
               required
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
-              className="w-full px-3 py-2.5 text-sm text-black border-2 border-black bg-white"
+              className="w-full px-3.5 py-2.5 text-sm text-slate-900 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#1D70B8]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-black mb-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               Telephone *
             </label>
             <input
@@ -752,12 +758,12 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
               value={contactPhone}
               onChange={(e) => setContactPhone(e.target.value)}
               placeholder="+44 20 7946 0192"
-              className="w-full px-3 py-2.5 text-sm text-black border-2 border-black bg-white font-mono"
+              className="w-full px-3.5 py-2.5 text-sm text-slate-900 border border-slate-300 rounded-xl bg-white font-mono focus:outline-none focus:ring-2 focus:ring-[#1D70B8]"
             />
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-bold text-black mb-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               Office / Service Address *
             </label>
             <input
@@ -766,17 +772,17 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
               value={registeredOfficeAddress}
               onChange={(e) => setRegisteredOfficeAddress(e.target.value)}
               placeholder="Street, city, and postcode (kept private)"
-              className="w-full px-3 py-2.5 text-sm text-black border-2 border-black bg-white"
+              className="w-full px-3.5 py-2.5 text-sm text-slate-900 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#1D70B8]"
             />
           </div>
         </div>
 
         {/* Collapsible Optional Compliance & Profile Details */}
-        <div className="border border-slate-300 bg-[#F4F7FB]">
+        <div className="border border-slate-200 rounded-xl bg-[#F4F7FB]">
           <button
             type="button"
             onClick={() => setShowOptionalDetails((prev) => !prev)}
-            className="w-full px-4 py-3 flex items-center justify-between text-xs font-bold text-[#0B1F3A] cursor-pointer"
+            className="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold text-[#0B1F3A] cursor-pointer"
           >
             <span>
               Optional Regulatory &amp; Split Details (Redress, CMP, Company
@@ -790,9 +796,9 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
           </button>
 
           {showOptionalDetails && (
-            <div className="px-4 pb-4 pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-200">
+            <div className="px-4 pb-4 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-200">
               <div>
-                <label className="block text-xs font-bold text-black mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Legal Entity Name
                 </label>
                 <input
@@ -800,12 +806,12 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
                   value={legalEntityName}
                   onChange={(e) => setLegalEntityName(e.target.value)}
                   placeholder="Defaults to Agency Name"
-                  className="w-full px-3 py-2 text-xs text-black border border-black bg-white"
+                  className="w-full px-3 py-2 text-xs text-slate-900 border border-slate-300 rounded-lg bg-white"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-black mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Company Reg / Licence No.
                 </label>
                 <input
@@ -813,25 +819,25 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
                   value={companyRegNumber}
                   onChange={(e) => setCompanyRegNumber(e.target.value)}
                   placeholder="e.g. Companies House 12345678"
-                  className="w-full px-3 py-2 text-xs text-black border border-black bg-white font-mono"
+                  className="w-full px-3 py-2 text-xs text-slate-900 border border-slate-300 rounded-lg bg-white font-mono"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-black mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Postcode Coverage
                 </label>
                 <input
                   type="text"
                   value={postcodeCoverage}
                   onChange={(e) => setPostcodeCoverage(e.target.value)}
-                  className="w-full px-3 py-2 text-xs text-black border border-black bg-white font-mono"
+                  className="w-full px-3 py-2 text-xs text-slate-900 border border-slate-300 rounded-lg bg-white font-mono"
                 />
               </div>
 
               {!isLandlordRole && jurisdictionType === 'International' && (
                 <div>
-                  <label className="block text-xs font-bold text-black mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Overseas Regulator / Licence No.
                   </label>
                   <input
@@ -839,7 +845,7 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
                     value={internationalLicenseNo}
                     onChange={(e) => setInternationalLicenseNo(e.target.value)}
                     placeholder="e.g. RERA ORN 12345"
-                    className="w-full px-3 py-2 text-xs text-black border border-black bg-white font-mono"
+                    className="w-full px-3 py-2 text-xs text-slate-900 border border-slate-300 rounded-lg bg-white font-mono"
                   />
                 </div>
               )}
@@ -847,13 +853,13 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
               {requiresUkRegulation && (
                 <>
                   <div>
-                    <label className="block text-xs font-bold text-black mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
                       UK Redress Scheme
                     </label>
                     <select
                       value={redressScheme}
                       onChange={(e) => setRedressScheme(e.target.value)}
-                      className="w-full px-3 py-2 text-xs text-black border border-black bg-white"
+                      className="w-full px-3 py-2 text-xs text-slate-900 border border-slate-300 rounded-lg bg-white"
                     >
                       <option value="The Property Ombudsman (TPO)">
                         The Property Ombudsman (TPO)
@@ -865,7 +871,7 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-black mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Redress Membership No.
                     </label>
                     <input
@@ -873,18 +879,18 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
                       value={redressNumber}
                       onChange={(e) => setRedressNumber(e.target.value)}
                       placeholder="e.g. T09876"
-                      className="w-full px-3 py-2 text-xs text-black border border-black bg-white font-mono"
+                      className="w-full px-3 py-2 text-xs text-slate-900 border border-slate-300 rounded-lg bg-white font-mono"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-black mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
                       CMP Scheme
                     </label>
                     <select
                       value={cmpScheme}
                       onChange={(e) => setCmpScheme(e.target.value)}
-                      className="w-full px-3 py-2 text-xs text-black border border-black bg-white"
+                      className="w-full px-3 py-2 text-xs text-slate-900 border border-slate-300 rounded-lg bg-white"
                     >
                       <option value="Propertymark CMP">Propertymark CMP</option>
                       <option value="Client Money Protect">
@@ -898,7 +904,7 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-black mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
                       CMP Certificate No.
                     </label>
                     <input
@@ -906,14 +912,14 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
                       value={cmpNumber}
                       onChange={(e) => setCmpNumber(e.target.value)}
                       placeholder="e.g. CMP-2026-8841"
-                      className="w-full px-3 py-2 text-xs text-black border border-black bg-white font-mono"
+                      className="w-full px-3 py-2 text-xs text-slate-900 border border-slate-300 rounded-lg bg-white font-mono"
                     />
                   </div>
                 </>
               )}
 
               {!isLandlordRole && jurisdictionType === 'International' && (
-                <label className="sm:col-span-2 flex items-start gap-2 text-xs text-black cursor-pointer">
+                <label className="sm:col-span-2 flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={hasUkRegulatedBranch}
@@ -934,7 +940,7 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-black mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   ICO / AML Officer (Optional)
                 </label>
                 <input
@@ -942,12 +948,12 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
                   value={icoNumber}
                   onChange={(e) => setIcoNumber(e.target.value)}
                   placeholder="e.g. ICO ZB123456"
-                  className="w-full px-3 py-2 text-xs text-black border border-black bg-white font-mono"
+                  className="w-full px-3 py-2 text-xs text-slate-900 border border-slate-300 rounded-lg bg-white font-mono"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-black mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Short Bio (Optional)
                 </label>
                 <input
@@ -955,7 +961,7 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   placeholder="Brief overview of your lettings team"
-                  className="w-full px-3 py-2 text-xs text-black border border-black bg-white"
+                  className="w-full px-3 py-2 text-xs text-slate-900 border border-slate-300 rounded-lg bg-white"
                 />
               </div>
             </div>
@@ -963,7 +969,7 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
         </div>
 
         {/* Single Legal & Membership Undertaking Checkbox */}
-        <label className="flex items-start gap-2.5 p-4 border-2 border-[#0B1F3A] bg-[#FFDD00]/20 text-xs sm:text-sm text-black cursor-pointer">
+        <label className="flex items-start gap-2.5 p-4 rounded-xl border border-amber-300 bg-[#FFDD00]/15 text-xs sm:text-sm text-slate-800 cursor-pointer">
           <input
             type="checkbox"
             checked={termsAccepted}
@@ -982,7 +988,7 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
         </label>
 
         {formError && (
-          <div className="bg-[#FFDD00] border-2 border-black p-3.5 text-sm font-bold text-black flex items-center gap-2">
+          <div className="bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-sm font-medium text-amber-950 flex items-center gap-2">
             <Lock className="w-4 h-4 shrink-0" />
             <span>{formError}</span>
           </div>
@@ -996,7 +1002,7 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm sm:text-base font-bold text-black bg-[#FFDD00] border-2 border-black hover:bg-[#f2d000] disabled:opacity-60 shadow-[4px_4px_0_0_#0B1F3A] cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm sm:text-base font-bold text-black bg-[#FFDD00] rounded-full hover:bg-[#f2d000] disabled:opacity-60 shadow-sm transition-colors cursor-pointer"
           >
             <CheckCircle2 className="w-5 h-5" />
             <span>
