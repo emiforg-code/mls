@@ -7,6 +7,7 @@ import {
 } from './context/ConsentLocationContext';
 import { TopBar } from './components/TopBar';
 import { PublicPortal } from './components/PublicPortal';
+import { TenantAccountPortal } from './components/TenantAccountPortal';
 import { LandlordsPortal } from './components/LandlordsPortal';
 import { AgentPortalShell } from './components/agent/AgentPortalShell';
 import { AdminDashboard } from './components/AdminDashboard';
@@ -22,7 +23,7 @@ const GOOGLE_MAPS_API_KEY =
   (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) ?? '';
 
 const AppContent: React.FC = () => {
-  const { appArea, setAppArea } = useNetwork();
+  const { appArea, setAppArea, openTenantHub, isAdminUser } = useNetwork();
   const { openPrivacySettings } = useConsentLocation();
   const [quotaExceeded, setQuotaExceeded] = useState(false);
 
@@ -41,10 +42,18 @@ const AppContent: React.FC = () => {
           .getElementById('renters-act-faq')
           ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 120);
+    } else if (hash === '#tenant' || hash === '#saved') {
+      openTenantHub('saved');
+    } else if (hash === '#compare') {
+      openTenantHub('compare');
+    } else if (hash === '#viewings') {
+      openTenantHub('viewings');
     } else if (hash === '#landlord' || hash === '#landlords') {
       setAppArea('landlords');
     } else if (hash === '#agent' || hash === '#agent-portal') {
       setAppArea('agent');
+    } else if (hash === '#admin') {
+      setAppArea('admin');
     }
   }, [setAppArea]);
 
@@ -82,6 +91,7 @@ const AppContent: React.FC = () => {
 
       <div className="flex-1">
         {appArea === 'public' && <PublicPortal />}
+        {appArea === 'tenant' && <TenantAccountPortal />}
         {appArea === 'guides' && <AdviceGuidesView />}
         {appArea === 'landlords' && <LandlordsPortal />}
         {appArea === 'agent' && <AgentPortalShell />}
@@ -113,6 +123,13 @@ const AppContent: React.FC = () => {
               className="hover:text-white transition-colors"
             >
               Public Lettings
+            </button>
+            <button
+              type="button"
+              onClick={() => openTenantHub('saved')}
+              className="hover:text-white transition-colors"
+            >
+              Tenant Shortlist &amp; Account
             </button>
             <button
               type="button"
@@ -149,13 +166,15 @@ const AppContent: React.FC = () => {
             >
               Collaboration Rules
             </button>
-            <button
-              type="button"
-              onClick={() => setAppArea('admin')}
-              className="hover:text-white transition-colors"
-            >
-              Admin Review
-            </button>
+            {isAdminUser && (
+              <button
+                type="button"
+                onClick={() => setAppArea('admin')}
+                className="hover:text-white transition-colors"
+              >
+                Admin Review
+              </button>
+            )}
             <button
               type="button"
               onClick={openPrivacySettings}

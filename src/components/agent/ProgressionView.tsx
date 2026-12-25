@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, CheckCircle2, Lock } from 'lucide-react';
+import { ArrowRight, CheckCircle2, FileCheck2, Lock } from 'lucide-react';
 import { useNetwork } from '../../context/NetworkContext';
 import { ProgressionStage } from '../../types';
 import { AgentMonogram } from '../AgentMonogram';
@@ -8,6 +8,7 @@ import {
   calculateAnnualisedCommissionEstimate,
   formatCurrency,
   formatCurrencyPcm,
+  formatDateShortUK,
 } from '../../utils/format';
 import { MAX_ADVERTISED_RENT_PCM } from '../../utils/tenancyLaws';
 
@@ -29,11 +30,16 @@ export const ProgressionView: React.FC = () => {
     agents,
     properties,
     introductions,
+    agencyReceivedApplications,
     advanceProgressionStage,
+    updateTenantApplication,
     setAgentSection,
   } = useNetwork();
 
   const [offerInputs, setOfferInputs] = useState<Record<string, number>>({});
+  const [agencyNoteDrafts, setAgencyNoteDrafts] = useState<Record<string, string>>(
+    {}
+  );
 
   const relevant = introductions.filter(
     (i) =>
@@ -204,6 +210,130 @@ export const ProgressionView: React.FC = () => {
           );
         })}
       </div>
+
+      {agencyReceivedApplications.length > 0 && (
+        <div className="bg-white border border-purple-200 rounded-xl p-5 space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+              <FileCheck2 className="w-4 h-4 text-purple-700" />
+              <span>
+                Incoming Direct Applicant Offers ({agencyReceivedApplications.length})
+              </span>
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Renters’ Rights Act compliant tenancy offers received directly from registered Tenant Applicants.
+            </p>
+          </div>
+
+          <div className="divide-y divide-slate-100">
+            {agencyReceivedApplications.map((app) => {
+              const isTerminal =
+                app.status === 'Accepted for Referencing' ||
+                app.status === 'Declined' ||
+                app.status === 'Withdrawn';
+              const noteVal = agencyNoteDrafts[app.id] ?? app.agencyNote;
+
+              return (
+                <div key={app.id} className="py-4 space-y-3">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-slate-900">
+                        {app.propertyAddress} ({app.propertyPostcode}) ·{' '}
+                        <span className="font-mono text-purple-800">
+                          {formatCurrencyPcm(app.offerRentPcm)}
+                        </span>{' '}
+                        <span className="text-xs font-normal text-slate-500">
+                          (Asking {formatCurrencyPcm(app.askingRentPcm)})
+                        </span>
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        Move-in: {formatDateShortUK(app.proposedMoveInDate)} ·{' '}
+                        {app.occupantsCount}{' '}
+                        {app.occupantsCount === 1 ? 'occupant' : 'occupants'} ·{' '}
+                        {app.employmentSummary}
+                        {app.annualHouseholdIncome > 0
+                          ? ` · Income £${app.annualHouseholdIncome.toLocaleString(
+                              'en-GB'
+                            )}/yr`
+                          : ''}
+                        {app.hasPets ? ' · Pet consent requested' : ''}
+                      </p>
+                      <p className="text-xs text-slate-500">{app.householdSummary}</p>
+                      {app.applicantNote && (
+                        <p className="text-xs text-slate-700 italic">
+                          “{app.applicantNote}”
+                        </p>
+                      )}
+                    </div>
+
+                    <span className="text-xs font-semibold text-purple-800 shrink-0">
+                      {app.status}
+                    </span>
+                  </div>
+
+                  {!isTerminal && (
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                      <input
+                        type="text"
+                        value={noteVal}
+                        onChange={(e) =>
+                          setAgencyNoteDrafts((prev) => ({
+                            ...prev,
+                            [app.id]: e.target.value,
+                          }))
+                        }
+                        maxLength={240}
+                        placeholder="Optional response note (e.g. Referencing link ready)..."
+                        className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg"
+                      />
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        {app.status === 'Submitted' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void updateTenantApplication(app.id, {
+                                status: 'Under Review',
+                                agencyNote: noteVal,
+                              })
+                            }
+                            className="px-3 py-1.5 text-xs font-semibold text-purple-800 bg-purple-50 border border-purple-200 rounded-lg hover:bg-purple-100"
+                          >
+                            Mark Under Review
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void updateTenantApplication(app.id, {
+                              status: 'Accepted for Referencing',
+                              agencyNote: noteVal,
+                            })
+                          }
+                          className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700"
+                        >
+                          Accept for Referencing
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void updateTenantApplication(app.id, {
+                              status: 'Declined',
+                              agencyNote: noteVal,
+                            })
+                          }
+                          className="px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100"
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {relevant.length === 0 && (
         <div className="text-center text-xs text-slate-500">

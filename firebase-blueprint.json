@@ -188,6 +188,213 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["role", "createdAt"]
+    },
+    "TenantApplicantProfile": {
+      "title": "TenantApplicantProfile",
+      "description": "Private Tenant Rent Passport, saved shortlist IDs, comparison IDs, and household readiness preferences owned strictly by the applicant.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 160 },
+        "preferredAreas": { "type": "string", "maxLength": 140 },
+        "maxBudgetPcm": { "type": "number" },
+        "minBedrooms": { "type": "number" },
+        "desiredMoveIn": { "type": "string", "maxLength": 40 },
+        "householdType": { "type": "string", "enum": ["Solo Professional", "Couple", "Sharers", "Family", "Student / Guarantor"] },
+        "occupantsCount": { "type": "number" },
+        "hasPets": { "type": "boolean" },
+        "petDetails": { "type": "string", "maxLength": 120 },
+        "annualHouseholdIncome": { "type": "number" },
+        "employmentStatus": { "type": "string", "enum": ["Employed Full-Time", "Self-Employed", "Relocating", "Student", "Other"] },
+        "furnishingPref": { "type": "string", "enum": ["Any", "Furnished", "Unfurnished", "Part-Furnished"] },
+        "applicantBio": { "type": "string", "maxLength": 400 },
+        "savedPropertyIds": { "type": "array" },
+        "comparePropertyIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "preferredAreas",
+        "maxBudgetPcm",
+        "minBedrooms",
+        "desiredMoveIn",
+        "householdType",
+        "occupantsCount",
+        "hasPets",
+        "petDetails",
+        "annualHouseholdIncome",
+        "employmentStatus",
+        "furnishingPref",
+        "applicantBio",
+        "savedPropertyIds",
+        "comparePropertyIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TenantSavedProperty": {
+      "title": "TenantSavedProperty",
+      "description": "Individual saved/favourite property record with tenant applicant notes, priority, commute memo, and shortlist status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shortlistStatus": { "type": "string", "enum": ["Shortlisted", "Viewing Requested", "Applied", "Ruled Out"] },
+        "priority": { "type": "string", "enum": ["Top Pick", "Shortlist", "Backup"] },
+        "personalNote": { "type": "string", "maxLength": 400 },
+        "commuteLabel": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "propertyId",
+        "shortlistStatus",
+        "priority",
+        "personalNote",
+        "commuteLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TenantViewingRequest": {
+      "title": "TenantViewingRequest",
+      "description": "Tenant-initiated in-person or live video viewing request shared strictly between the requesting tenant, the property's listing agency, and admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantUid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingAgentId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "propertyAddress": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "propertyArea": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "propertyPostcode": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "rentPcm": { "type": "number" },
+        "preferredDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "timeSlot": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "alternativeDate": { "type": "string", "maxLength": 20 },
+        "viewingFormat": { "type": "string", "enum": ["In-Person", "Live Video"] },
+        "householdSummary": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "moveInTarget": { "type": "string", "maxLength": 40 },
+        "hasPets": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["Requested", "Confirmed", "Rescheduled", "Cancelled", "Completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "tenantUid",
+        "propertyId",
+        "listingAgentId",
+        "propertyTitle",
+        "propertyAddress",
+        "propertyArea",
+        "propertyPostcode",
+        "rentPcm",
+        "preferredDate",
+        "timeSlot",
+        "alternativeDate",
+        "viewingFormat",
+        "householdSummary",
+        "moveInTarget",
+        "hasPets",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TenantSavedSearch": {
+      "title": "TenantSavedSearch",
+      "description": "Saved rental search alert rule owned strictly by a tenant applicant for instant new-match alerts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "locationQuery": { "type": "string", "maxLength": 80 },
+        "propertyType": { "type": "string", "enum": ["All", "House", "Flat", "Apartment", "Studio", "Maisonette"] },
+        "minBedrooms": { "type": "number" },
+        "maxRentPcm": { "type": "number" },
+        "petFriendlyOnly": { "type": "boolean" },
+        "alertsEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "uid",
+        "label",
+        "locationQuery",
+        "propertyType",
+        "minBedrooms",
+        "maxRentPcm",
+        "petFriendlyOnly",
+        "alertsEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TenantApplicationOffer": {
+      "title": "TenantApplicationOffer",
+      "description": "Formal Renters' Rights Act compliant tenancy offer & holding deposit application shared strictly between the applicant, listing agency, and admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantUid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingAgentId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "propertyAddress": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "propertyArea": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "propertyPostcode": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "askingRentPcm": { "type": "number" },
+        "offerRentPcm": { "type": "number" },
+        "holdingDepositAmount": { "type": "number" },
+        "securityDepositAmount": { "type": "number" },
+        "proposedMoveInDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "occupantsCount": { "type": "number" },
+        "householdSummary": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "employmentSummary": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "annualHouseholdIncome": { "type": "number" },
+        "hasPets": { "type": "boolean" },
+        "petDetails": { "type": "string", "maxLength": 120 },
+        "applicantNote": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["Submitted", "Under Review", "Accepted for Referencing", "Declined", "Withdrawn"] },
+        "agencyNote": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "tenantUid",
+        "propertyId",
+        "listingAgentId",
+        "propertyTitle",
+        "propertyAddress",
+        "propertyArea",
+        "propertyPostcode",
+        "askingRentPcm",
+        "offerRentPcm",
+        "holdingDepositAmount",
+        "securityDepositAmount",
+        "proposedMoveInDate",
+        "occupantsCount",
+        "householdSummary",
+        "employmentSummary",
+        "annualHouseholdIncome",
+        "hasPets",
+        "petDetails",
+        "applicantNote",
+        "status",
+        "agencyNote",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -210,6 +417,27 @@
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Network administrator RBAC documents."
+    },
+    "/tenantProfiles/{uid}": {
+      "schema": { "$ref": "#/entities/TenantApplicantProfile" },
+      "description": "Owner-isolated tenant applicant passport preferences, saved property IDs (max 30), and comparison selection (max 4)."
+    },
+    "/tenantProfiles/{uid}/saved/{propertyId}": {
+      "schema": { "$ref": "#/entities/TenantSavedProperty" },
+      "description": "Saved property notes, shortlist stage, and commute tags protected under the parent tenantProfile Master Gate."
+    },
+    "/tenantProfiles/{uid}/savedSearches/{searchId}": {
+      "schema": { "$ref": "#/entities/TenantSavedSearch" },
+      "description": "Saved rental search criteria and alert toggles protected under the parent tenantProfile Master Gate."
+    },
+    "/tenantViewings/{viewingId}": {
+      "schema": { "$ref": "#/entities/TenantViewingRequest" },
+      "description": "Viewing requests and multi-home tour bookings accessible strictly to the requesting tenant, the property's listing agency, and admins."
+    },
+    "/tenantApplications/{applicationId}": {
+      "schema": { "$ref": "#/entities/TenantApplicationOffer" },
+      "description": "Formal tenancy applications and Renters' Rights Act compliant offers accessible strictly to the applicant, listing agency, and admins."
     }
   }
 }
+

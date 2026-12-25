@@ -49,6 +49,12 @@ export const SeoHeadManager: React.FC = () => {
         title: `${selectedProperty.title} (${selectedProperty.postcode}) | mols.network`,
         description: `Rent ${selectedProperty.area}, ${selectedProperty.city} ${selectedProperty.postcode} at ${formatCurrencyPcm(selectedProperty.rentPcm)}. Assured Periodic Tenancy (APT) with statutory deposit cap protection.`,
       };
+    } else if (appArea === 'tenant') {
+      meta = {
+        title: 'Tenant Shortlist, Property Comparison & Viewings | mols.network',
+        description:
+          'Save favourite UK rental homes, compare statutory deposit and move-in costs side by side, and schedule in-person or live video viewings.',
+      };
     } else if (appArea === 'regulations') {
       meta = {
         title: 'UK Tenancy & Renters’ Rights Act FAQ | mols.network',

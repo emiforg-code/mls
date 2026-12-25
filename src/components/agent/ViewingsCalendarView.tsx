@@ -22,8 +22,10 @@ export const ViewingsCalendarView: React.FC = () => {
     agents,
     properties,
     viewings,
+    agencyReceivedViewings,
     createViewing,
     updateViewingStatus,
+    updateTenantViewing,
   } = useNetwork();
 
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -138,6 +140,67 @@ export const ViewingsCalendarView: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {agencyReceivedViewings.length > 0 && (
+        <div className="bg-white border border-purple-200 rounded-xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">
+                Incoming Applicant Viewing Requests ({agencyReceivedViewings.length})
+              </h2>
+              <p className="text-xs text-slate-500">
+                Direct viewing bookings synced from registered Tenant Applicant accounts.
+              </p>
+            </div>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {agencyReceivedViewings.map((tv) => (
+              <div
+                key={tv.id}
+                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-slate-900">
+                    {tv.propertyAddress} ({tv.propertyPostcode}) ·{' '}
+                    <span className="font-mono">{tv.timeSlot}</span> on{' '}
+                    {formatDateShortUK(tv.preferredDate)}
+                  </p>
+                  <p className="text-xs text-slate-600">
+                    {tv.viewingFormat} · {tv.householdSummary} ·{' '}
+                    <span className="font-semibold text-purple-800">
+                      {tv.status}
+                    </span>
+                  </p>
+                </div>
+                {tv.status !== 'Cancelled' && tv.status !== 'Completed' && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    {tv.status !== 'Confirmed' && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void updateTenantViewing(tv.id, { status: 'Confirmed' })
+                        }
+                        className="px-3 py-1.5 text-xs font-semibold text-white bg-purple-700 rounded-lg hover:bg-purple-800"
+                      >
+                        Confirm
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void updateTenantViewing(tv.id, { status: 'Completed' })
+                      }
+                      className="px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg"
+                    >
+                      Complete
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {viewMode === 'grid' ? (
         <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">

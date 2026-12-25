@@ -1,4 +1,5 @@
 import React from 'react';
+import { Heart, Scale, UserCheck } from 'lucide-react';
 import { useNetwork } from '../context/NetworkContext';
 import { AppArea } from '../types';
 import { MlsBrandLogo } from './MlsBrandLogo';
@@ -9,6 +10,10 @@ export const TopBar: React.FC = () => {
     setAppArea,
     setSelectedPublicPropertyId,
     setSelectedGuideId,
+    savedPropertyIds,
+    compareIds,
+    openTenantHub,
+    firebaseUser,
   } = useNetwork();
 
   const navigateTo = (area: AppArea) => {
@@ -23,6 +28,7 @@ export const TopBar: React.FC = () => {
 
   const isLandlordArea = appArea === 'landlords';
   const isAgentArea = appArea === 'agent';
+  const isTenantArea = appArea === 'tenant';
 
   return (
     <header
@@ -34,7 +40,7 @@ export const TopBar: React.FC = () => {
           : 'bg-[#0E2646] text-white border-blue-800/80'
       }`}
     >
-      <div className="max-w-[1360px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div className="max-w-[1360px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-8">
         <button
           type="button"
           onClick={() => navigateTo('public')}
@@ -45,12 +51,12 @@ export const TopBar: React.FC = () => {
 
         <nav
           aria-label="Primary navigation"
-          className="flex items-center gap-3 sm:gap-5"
+          className="flex items-center gap-3 sm:gap-6 shrink-0"
         >
           <button
             type="button"
             onClick={() => navigateTo('public')}
-            className={`py-1.5 text-sm sm:text-base whitespace-nowrap shrink-0 border-b-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D70B8] cursor-pointer ${
+            className={`py-1.5 text-xs sm:text-sm whitespace-nowrap shrink-0 border-b-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D70B8] cursor-pointer ${
               appArea === 'public'
                 ? 'border-sky-300 text-white font-semibold'
                 : isLandlordArea
@@ -62,6 +68,51 @@ export const TopBar: React.FC = () => {
           >
             {appArea === 'public' ? 'Find a Home' : '← Find a Home'}
           </button>
+
+          {!isAgentArea && !isLandlordArea && (
+            <>
+              <button
+                type="button"
+                onClick={() => openTenantHub('saved')}
+                className={`inline-flex items-center gap-1.5 py-1.5 text-xs sm:text-sm whitespace-nowrap shrink-0 border-b-2 transition-colors duration-150 cursor-pointer ${
+                  isTenantArea
+                    ? 'border-sky-300 text-white font-semibold'
+                    : 'border-transparent text-blue-100 hover:text-white hover:border-blue-400/60 font-medium'
+                }`}
+              >
+                <Heart
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    savedPropertyIds.length > 0 ? 'fill-rose-400 text-rose-400' : ''
+                  }`}
+                />
+                <span className="tabular-nums">
+                  Saved ({savedPropertyIds.length})
+                </span>
+              </button>
+
+              {compareIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => openTenantHub('compare')}
+                  className="hidden sm:inline-flex items-center gap-1.5 py-1.5 text-xs sm:text-sm whitespace-nowrap shrink-0 border-b-2 border-transparent text-blue-100 hover:text-white hover:border-blue-400/60 font-medium transition-colors cursor-pointer"
+                >
+                  <Scale className="w-3.5 h-3.5 shrink-0" />
+                  <span className="tabular-nums">
+                    Compare ({compareIds.length}/4)
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => openTenantHub(firebaseUser ? 'viewings' : 'passport')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/15 hover:bg-white/25 text-white border border-white/20 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              >
+                <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>{firebaseUser ? 'My Account' : 'Applicant Hub'}</span>
+              </button>
+            </>
+          )}
         </nav>
       </div>
     </header>

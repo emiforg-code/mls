@@ -15,6 +15,7 @@ import {
   Compass,
   Dumbbell,
   GraduationCap,
+  Heart,
   LocateFixed,
   Lock,
   MapPin,
@@ -569,7 +570,12 @@ export const InteractivePropertyMap: React.FC<InteractivePropertyMapProps> = ({
   searchedLocation,
   onSelectProperty,
 }) => {
-  const { agents, firebaseUser } = useNetwork();
+  const {
+    agents,
+    firebaseUser,
+    savedItemsById,
+    toggleSavedProperty,
+  } = useNetwork();
   const {
     preferences,
     openPrivacySettings,
@@ -1253,20 +1259,46 @@ export const InteractivePropertyMap: React.FC<InteractivePropertyMapProps> = ({
                               {activeInfo.property.proposedSplitIntroducing}%
                             </p>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => onSelectProperty(activeInfo.property)}
-                            className={`pt-1 inline-flex items-center gap-1 text-[11px] font-semibold hover:underline ${
-                              isAgentTheme ? 'text-purple-700' : 'text-blue-700'
-                            }`}
-                          >
-                            <span>
-                              {mode === 'public'
-                                ? 'Open Home Details'
-                                : 'Introduce / Inspect'}
-                            </span>
-                            <ArrowRight className="w-3 h-3" />
-                          </button>
+                          <div className="pt-1 flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onSelectProperty(activeInfo.property)}
+                              className={`inline-flex items-center gap-1 text-[11px] font-semibold hover:underline ${
+                                isAgentTheme ? 'text-purple-700' : 'text-blue-700'
+                              }`}
+                            >
+                              <span>
+                                {mode === 'public'
+                                  ? 'Open Home Details'
+                                  : 'Introduce / Inspect'}
+                              </span>
+                              <ArrowRight className="w-3 h-3" />
+                            </button>
+
+                            {mode === 'public' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void toggleSavedProperty(activeInfo.property.id)
+                                }
+                                aria-label="Save home"
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 hover:text-rose-600"
+                              >
+                                <Heart
+                                  className={`w-3.5 h-3.5 ${
+                                    savedItemsById[activeInfo.property.id]
+                                      ? 'fill-rose-600 text-rose-600'
+                                      : ''
+                                  }`}
+                                />
+                                <span>
+                                  {savedItemsById[activeInfo.property.id]
+                                    ? 'Saved'
+                                    : 'Save'}
+                                </span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     ) : (

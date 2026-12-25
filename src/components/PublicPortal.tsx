@@ -1,14 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Bell,
+  Calendar,
+  Check,
   ChevronDown,
+  Heart,
   LayoutGrid,
   LocateFixed,
   Lock,
   Map as MapIcon,
   MapPin,
   RotateCcw,
+  Scale,
   Search,
+  ShieldCheck,
 } from 'lucide-react';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { useNetwork } from '../context/NetworkContext';
@@ -16,6 +22,7 @@ import { useConsentLocation } from '../context/ConsentLocationContext';
 import { PropertyType } from '../types';
 import { PropertyImage } from './PropertyImage';
 import { PublicPropertyDetail } from './PublicPropertyDetail';
+import { ViewingSchedulerModal } from './ViewingSchedulerModal';
 import {
   InteractivePropertyMap,
   SearchedMapLocation,
@@ -67,6 +74,14 @@ export const PublicPortal: React.FC = () => {
     setSelectedPublicPropertyId,
     openGuideArticle,
     firebaseUser,
+    savedItemsById,
+    savedPropertyIds,
+    compareIds,
+    savedSearches,
+    saveSearchAlert,
+    toggleSavedProperty,
+    toggleCompareProperty,
+    openTenantHub,
   } = useNetwork();
 
   const {
@@ -75,7 +90,6 @@ export const PublicPortal: React.FC = () => {
     detectingLocation,
     gpsError,
     requestPreciseGpsLocation,
-    openPrivacySettings,
   } = useConsentLocation();
 
   const placesLib = useMapsLibrary('places');
@@ -89,9 +103,46 @@ export const PublicPortal: React.FC = () => {
     useState<SearchedMapLocation | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [compareToast, setCompareToast] = useState<string | null>(null);
+  const [tourSchedulerOpen, setTourSchedulerOpen] = useState(false);
+  const [alertFeedback, setAlertFeedback] = useState<string | null>(null);
 
   const searchWrapperRef = useRef<HTMLDivElement | null>(null);
   const userTouchedLocationRef = useRef(false);
+
+  // Hydrate search filters when launched from a Saved Search Alert in Applicant Hub
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem('mols_apply_search_v1');
+      if (!raw) return;
+      window.sessionStorage.removeItem('mols_apply_search_v1');
+      const parsed = JSON.parse(raw) as {
+        locationQuery?: string;
+        propertyType?: 'All' | PropertyType;
+        minBedrooms?: number;
+        maxRentPcm?: number;
+      };
+      userTouchedLocationRef.current = true;
+      if (typeof parsed.locationQuery === 'string') {
+        setLocationQuery(parsed.locationQuery);
+      }
+      if (parsed.propertyType) {
+        setSelectedType(parsed.propertyType);
+      }
+      if (typeof parsed.minBedrooms === 'number') {
+        if (parsed.minBedrooms < 0) setMinBedrooms('any');
+        else if (parsed.minBedrooms === 0) setMinBedrooms('studio');
+        else setMinBedrooms(String(parsed.minBedrooms));
+      }
+      if (typeof parsed.maxRentPcm === 'number' && parsed.maxRentPcm < MAX_ADVERTISED_RENT_PCM) {
+        const tiers = [3000, 4000, 5000, 6500, 7500];
+        const matchTier = tiers.find((t) => parsed.maxRentPcm! <= t) ?? 7500;
+        setMaxRent(String(matchTier));
+      }
+    } catch {
+      // ignore malformed session storage
+    }
+  }, []);
 
   const {
     suggestions,
@@ -218,6 +269,66 @@ export const PublicPortal: React.FC = () => {
       return true;
     });
   }, [publicProperties, locationQuery, selectedType, minBedrooms, maxRent]);
+
+  const tourTargetProperties = useMemo(() => {
+    const targetIds =
+      compareIds.length > 0 ? compareIds : savedPropertyIds.slice(0, 4);
+    return targetIds
+      .map((id) => publicProperties.find((p) => p.id === id))
+      .filter((p): p is (typeof publicProperties)[number] => Boolean(p));
+  }, [compareIds, savedPropertyIds, publicProperties]);
+
+  const handleCardCompare = async (
+    e: React.MouseEvent,
+    propertyId: string
+  ) => {
+    e.stopPropagation();
+    const res = await toggleCompareProperty(propertyId);
+    if (!res.ok && res.reason) {
+      setCompareToast(res.reason);
+      window.setTimeout(() => setCompareToast(null), 2600);
+    }
+  };
+
+  const handleSaveCurrentSearchAlert = async () => {
+    const areaPart = locationQuery.trim() || 'All UK Areas';
+    const typePart = selectedType === 'All' ? 'Homes' : `${selectedType}s`;
+    const bedPart =
+      minBedrooms === 'any'
+        ? ''
+        : minBedrooms === 'studio'
+        ? ' · Studio'
+        : ` · ${minBedrooms}+ Beds`;
+    const rentLimit =
+      maxRent === 'any' ? MAX_ADVERTISED_RENT_PCM : Number(maxRent) || MAX_ADVERTISED_RENT_PCM;
+    const rentPart =
+      maxRent === 'any' ? '' : ` · ≤ £${rentLimit.toLocaleString('en-GB')}`;
+
+    const label = `${areaPart} · ${typePart}${bedPart}${rentPart}`.slice(0, 80);
+    const parsedBeds =
+      minBedrooms === 'any'
+        ? -1
+        : minBedrooms === 'studio'
+        ? 0
+        : Number(minBedrooms) || -1;
+
+    const res = await saveSearchAlert({
+      label,
+      locationQuery: locationQuery.trim(),
+      propertyType: selectedType,
+      minBedrooms: parsedBeds,
+      maxRentPcm: rentLimit,
+      petFriendlyOnly: false,
+      alertsEnabled: true,
+    });
+
+    if (res.ok) {
+      setAlertFeedback(`Saved alert: ${label}`);
+    } else if (res.error) {
+      setAlertFeedback(res.error);
+    }
+    window.setTimeout(() => setAlertFeedback(null), 3500);
+  };
 
   const selectedProperty = selectedPublicPropertyId
     ? properties.find((p) => p.id === selectedPublicPropertyId) ?? null
@@ -572,18 +683,42 @@ export const PublicPortal: React.FC = () => {
                 </div>
               </div>
 
-              {/* Optional GPS Map Centring Action (No IP or Detected Telemetry Displayed) */}
-              <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-end gap-2 text-xs text-slate-600">
-                {gpsError && (
-                  <span className="text-[11px] text-amber-700 mr-auto">
-                    {gpsError}
-                  </span>
-                )}
+              {/* Optional GPS Map Centring & Save Search Alert Actions */}
+              <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveCurrentSearchAlert()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-[#163A6B] bg-white border border-blue-200 rounded-md hover:bg-blue-50 whitespace-nowrap"
+                  >
+                    <Bell className="w-3 h-3" />
+                    <span>Save Search Alert</span>
+                  </button>
+                  {savedSearches.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => openTenantHub('alerts')}
+                      className="text-[11px] font-semibold text-blue-700 hover:underline whitespace-nowrap"
+                    >
+                      Manage Alerts ({savedSearches.length}) →
+                    </button>
+                  )}
+                  {alertFeedback && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                      <Check className="w-3 h-3" />
+                      <span>{alertFeedback}</span>
+                    </span>
+                  )}
+                  {gpsError && (
+                    <span className="text-[11px] text-amber-700">{gpsError}</span>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => void handleUseCurrentLocation()}
                   disabled={detectingLocation}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#163A6B] bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 disabled:opacity-60 whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#163A6B] bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 disabled:opacity-60 whitespace-nowrap ml-auto"
                 >
                   <LocateFixed className="w-3 h-3" />
                   <span>Use My GPS Location</span>
@@ -848,6 +983,8 @@ export const PublicPortal: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
                     {filteredProperties.map((prop) => {
                       const listingAgent = agents[prop.listingAgentId];
+                      const isSaved = Boolean(savedItemsById[prop.id]);
+                      const isComparing = compareIds.includes(prop.id);
                       return (
                         <article
                           key={prop.id}
@@ -861,15 +998,66 @@ export const PublicPortal: React.FC = () => {
                               alt={`${prop.title} — ${prop.area}`}
                               className="w-full aspect-[4/3] transition-transform duration-300 group-hover:scale-[1.03]"
                             />
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#0D2444]/85 via-transparent to-[#0D2444]/40" />
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#0D2444]/85 via-transparent to-[#0D2444]/45" />
 
-                            <div className="absolute top-3 left-3.5 right-3.5 text-white">
+                            <div className="absolute top-3 left-3.5 right-24 text-white">
                               <h3 className="font-display text-xl font-medium leading-tight drop-shadow-sm">
                                 {prop.area} {prop.propertyType}
                               </h3>
                               <p className="text-[11px] tracking-[0.12em] uppercase text-blue-100 mt-0.5">
                                 {prop.city} · {formatCurrencyPcm(prop.rentPcm)}
                               </p>
+                            </div>
+
+                            {/* Save & Compare Controls */}
+                            <div className="absolute top-3 right-3 flex items-center gap-1.5 z-10">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void toggleSavedProperty(prop.id);
+                                }}
+                                aria-label={
+                                  isSaved ? 'Remove from saved' : 'Save home'
+                                }
+                                title={
+                                  isSaved ? 'Remove from saved' : 'Save home'
+                                }
+                                className={`p-2 rounded-lg shadow-sm transition-colors ${
+                                  isSaved
+                                    ? 'bg-rose-600 text-white'
+                                    : 'bg-white/95 text-[#102B4E] hover:text-rose-600'
+                                }`}
+                              >
+                                <Heart
+                                  className={`w-3.5 h-3.5 ${
+                                    isSaved ? 'fill-white' : ''
+                                  }`}
+                                />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) =>
+                                  void handleCardCompare(e, prop.id)
+                                }
+                                aria-label={
+                                  isComparing
+                                    ? 'Remove from comparison'
+                                    : 'Add to comparison'
+                                }
+                                title={
+                                  isComparing
+                                    ? 'In comparison (max 4)'
+                                    : 'Compare side by side'
+                                }
+                                className={`p-2 rounded-lg shadow-sm transition-colors ${
+                                  isComparing
+                                    ? 'bg-[#163A6B] text-white'
+                                    : 'bg-white/95 text-[#102B4E] hover:bg-blue-50'
+                                }`}
+                              >
+                                <Scale className="w-3.5 h-3.5" />
+                              </button>
                             </div>
 
                             <div className="absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between text-xs text-white">
@@ -904,6 +1092,17 @@ export const PublicPortal: React.FC = () => {
                                       {listingAgent?.agencyName ??
                                         'Verified Network Agency'}
                                     </span>
+                                    {listingAgent?.status === 'Approved' && (
+                                      <span
+                                        title="Verified UK/Network Agency"
+                                        className="inline-flex shrink-0"
+                                      >
+                                        <ShieldCheck
+                                          aria-label="Verified Office"
+                                          className="w-3.5 h-3.5 text-emerald-600"
+                                        />
+                                      </span>
+                                    )}
                                   </>
                                 ) : (
                                   <>
@@ -1039,6 +1238,77 @@ export const PublicPortal: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {compareToast && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[#0E2646] text-white text-xs font-semibold shadow-lg">
+          {compareToast}
+        </div>
+      )}
+
+      {(savedPropertyIds.length > 0 || compareIds.length > 0) && (
+        <div className="sticky bottom-0 z-30 bg-[#0E2646]/95 backdrop-blur-md text-white border-t border-blue-700/60 shadow-lg">
+          <div className="max-w-[1360px] mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => openTenantHub('saved')}
+                className="inline-flex items-center gap-1.5 font-semibold hover:text-sky-200 whitespace-nowrap"
+              >
+                <Heart className="w-3.5 h-3.5 fill-rose-400 text-rose-400" />
+                <span className="tabular-nums">
+                  {savedPropertyIds.length} Saved
+                </span>
+              </button>
+              <span className="text-blue-400/70" aria-hidden="true">
+                ·
+              </span>
+              <button
+                type="button"
+                onClick={() => openTenantHub('compare')}
+                className="inline-flex items-center gap-1.5 font-semibold hover:text-sky-200 whitespace-nowrap"
+              >
+                <Scale className="w-3.5 h-3.5 text-sky-300" />
+                <span className="tabular-nums">
+                  Compare ({compareIds.length}/4)
+                </span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {compareIds.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={() => openTenantHub('compare')}
+                  className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 font-semibold whitespace-nowrap"
+                >
+                  <span>Compare Side by Side</span>
+                </button>
+              )}
+              {tourTargetProperties.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setTourSchedulerOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-400 text-[#0E2646] hover:bg-sky-300 font-semibold whitespace-nowrap"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>
+                    Book Viewing
+                    {tourTargetProperties.length > 1
+                      ? ` Tour (${tourTargetProperties.length})`
+                      : ''}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ViewingSchedulerModal
+        open={tourSchedulerOpen}
+        initialProperties={tourTargetProperties}
+        onClose={() => setTourSchedulerOpen(false)}
+      />
     </div>
   );
 };

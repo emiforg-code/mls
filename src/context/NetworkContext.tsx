@@ -19,8 +19,16 @@ import {
   CommissionAgreementStatus,
   ProgressionStage,
   PropertyListing,
+  PropertyType,
   SharingScope,
+  TenantApplicantProfile,
+  TenantApplicationOffer,
+  TenantHubTab,
   TenantIntroduction,
+  TenantSavedItem,
+  TenantSavedSearch,
+  TenantViewingFormat,
+  TenantViewingRequest,
   ViewingAppointment,
 } from '../types';
 import {
@@ -50,6 +58,29 @@ import {
   updateAgencyProfileInFirestore,
   updateListingInFirestore,
 } from '../services/firestoreAgents';
+import {
+  createDefaultTenantProfile,
+  createTenantApplicationInFirestore,
+  createTenantViewingsInFirestore,
+  deleteTenantSavedSearchInFirestore,
+  fetchAgencyApplications,
+  fetchAgencyViewingRequests,
+  fetchTenantApplications,
+  fetchTenantProfile,
+  fetchTenantSavedItems,
+  fetchTenantSavedSearches,
+  fetchTenantViewingRequests,
+  removeTenantSavedPropertyInFirestore,
+  saveTenantPropertyInFirestore,
+  saveTenantSavedSearchInFirestore,
+  updateTenantApplicationInFirestore,
+  updateTenantViewingInFirestore,
+  upsertTenantProfileInFirestore,
+} from '../services/firestoreTenants';
+import {
+  calculateMaxHoldingDeposit,
+  calculateMaxSecurityDeposit,
+} from '../utils/tenancyLaws';
 
 interface NetworkContextValue {
   appArea: AppArea;
@@ -138,6 +169,138 @@ interface NetworkContextValue {
     status: ViewingAppointment['status']
   ) => void;
   resetDemoData: () => void;
+
+  // Tenant Applicant Account, Favourites, Compare & Scheduler
+  tenantHubTab: TenantHubTab;
+  setTenantHubTab: (tab: TenantHubTab) => void;
+  openTenantHub: (tab?: TenantHubTab) => void;
+  tenantProfile: TenantApplicantProfile;
+  savedItemsById: Record<string, TenantSavedItem>;
+  savedPropertyIds: string[];
+  compareIds: string[];
+  tenantViewings: TenantViewingRequest[];
+  agencyReceivedViewings: TenantViewingRequest[];
+  tenantSyncing: boolean;
+  toggleSavedProperty: (propertyId: string) => Promise<void>;
+  toggleCompareProperty: (
+    propertyId: string
+  ) => Promise<{ ok: boolean; reason?: string }>;
+  clearCompareProperties: () => Promise<void>;
+  updateSavedItemDetails: (
+    propertyId: string,
+    patch: Partial<
+      Pick<
+        TenantSavedItem,
+        'shortlistStatus' | 'priority' | 'personalNote' | 'commuteLabel'
+      >
+    >
+  ) => Promise<void>;
+  saveTenantProfile: (
+    updates: Partial<TenantApplicantProfile>
+  ) => Promise<{ ok: boolean; error?: string }>;
+  submitViewingRequests: (
+    items: Array<{
+      propertyId: string;
+      preferredDate: string;
+      timeSlot: string;
+      alternativeDate: string;
+      viewingFormat: TenantViewingFormat;
+      householdSummary: string;
+      moveInTarget: string;
+      hasPets: boolean;
+    }>
+  ) => Promise<{ ok: boolean; count: number; error?: string }>;
+  updateTenantViewing: (
+    viewingId: string,
+    patch: Partial<
+      Pick<
+        TenantViewingRequest,
+        | 'preferredDate'
+        | 'timeSlot'
+        | 'alternativeDate'
+        | 'viewingFormat'
+        | 'status'
+      >
+    >
+  ) => Promise<{ ok: boolean; error?: string }>;
+
+  // Saved Search Alerts & Tenancy Applications / Offers
+  savedSearches: TenantSavedSearch[];
+  saveSearchAlert: (input: {
+    id?: string;
+    label: string;
+    locationQuery: string;
+    propertyType: 'All' | PropertyType;
+    minBedrooms: number;
+    maxRentPcm: number;
+    petFriendlyOnly: boolean;
+    alertsEnabled?: boolean;
+  }) => Promise<{ ok: boolean; search?: TenantSavedSearch; error?: string }>;
+  deleteSearchAlert: (searchId: string) => Promise<void>;
+  tenantApplications: TenantApplicationOffer[];
+  agencyReceivedApplications: TenantApplicationOffer[];
+  submitTenancyOffer: (input: {
+    propertyId: string;
+    offerRentPcm: number;
+    proposedMoveInDate: string;
+    occupantsCount: number;
+    householdSummary: string;
+    employmentSummary: string;
+    annualHouseholdIncome: number;
+    hasPets: boolean;
+    petDetails: string;
+    applicantNote: string;
+  }) => Promise<{ ok: boolean; application?: TenantApplicationOffer; error?: string }>;
+  updateTenantApplication: (
+    applicationId: string,
+    patch: Partial<
+      Pick<
+        TenantApplicationOffer,
+        'proposedMoveInDate' | 'applicantNote' | 'status' | 'agencyNote'
+      >
+    >
+  ) => Promise<{ ok: boolean; error?: string }>;
+}
+
+const TENANT_PROFILE_LS_KEY = 'mols_tenant_profile_v1';
+const TENANT_SAVED_LS_KEY = 'mols_tenant_saved_v1';
+const TENANT_COMPARE_LS_KEY = 'mols_tenant_compare_v1';
+const TENANT_VIEWINGS_LS_KEY = 'mols_tenant_viewings_v1';
+const TENANT_SEARCHES_LS_KEY = 'mols_tenant_searches_v1';
+const TENANT_APPLICATIONS_LS_KEY = 'mols_tenant_apps_v1';
+
+function readLocalJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeLocalJson(key: string, val: unknown) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(val));
+  } catch {
+    // ignore storage quota failures
+  }
+}
+
+function parseReadableError(err: unknown, fallback: string): string {
+  let readable = err instanceof Error ? err.message : fallback;
+  try {
+    const parsed = JSON.parse(readable) as { error?: string };
+    if (parsed && typeof parsed.error === 'string') {
+      readable = parsed.error;
+    }
+  } catch {
+    // plain message
+  }
+  if (readable.includes('Missing or insufficient permissions')) {
+    return 'Could not save changes due to missing permissions. Please ensure your Google account is signed in and try again.';
+  }
+  return readable;
 }
 
 const NetworkContext = createContext<NetworkContextValue | null>(null);
@@ -174,6 +337,38 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
   const [viewings, setViewings] =
     useState<ViewingAppointment[]>(INITIAL_VIEWINGS);
   const [activity, setActivity] = useState<ActivityEvent[]>(INITIAL_ACTIVITY);
+
+  const [tenantHubTab, setTenantHubTab] = useState<TenantHubTab>('saved');
+  const [tenantProfile, setTenantProfile] = useState<TenantApplicantProfile>(() =>
+    readLocalJson<TenantApplicantProfile>(
+      TENANT_PROFILE_LS_KEY,
+      createDefaultTenantProfile()
+    )
+  );
+  const [savedItemsById, setSavedItemsById] = useState<
+    Record<string, TenantSavedItem>
+  >(() => readLocalJson<Record<string, TenantSavedItem>>(TENANT_SAVED_LS_KEY, {}));
+  const [compareIds, setCompareIds] = useState<string[]>(() =>
+    readLocalJson<string[]>(TENANT_COMPARE_LS_KEY, []).slice(0, 4)
+  );
+  const [tenantViewings, setTenantViewings] = useState<TenantViewingRequest[]>(() =>
+    readLocalJson<TenantViewingRequest[]>(TENANT_VIEWINGS_LS_KEY, [])
+  );
+  const [agencyReceivedViewings, setAgencyReceivedViewings] = useState<
+    TenantViewingRequest[]
+  >([]);
+  const [savedSearches, setSavedSearches] = useState<TenantSavedSearch[]>(() =>
+    readLocalJson<TenantSavedSearch[]>(TENANT_SEARCHES_LS_KEY, [])
+  );
+  const [tenantApplications, setTenantApplications] = useState<
+    TenantApplicationOffer[]
+  >(() => readLocalJson<TenantApplicationOffer[]>(TENANT_APPLICATIONS_LS_KEY, []));
+  const [agencyReceivedApplications, setAgencyReceivedApplications] = useState<
+    TenantApplicationOffer[]
+  >([]);
+  const [tenantSyncing, setTenantSyncing] = useState(false);
+
+  const savedPropertyIds = Object.keys(savedItemsById);
 
   const isAdminUser = Boolean(
     firebaseUser?.emailVerified && isAdminEmail(firebaseUser.email)
@@ -222,12 +417,29 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     if (user) {
-      const [ownAgencyRes, ownPrivateRes, agentListingsRes] =
-        await Promise.allSettled([
-          fetchOwnAgencyProfile(user.uid),
-          fetchOwnAgencyPrivateProfile(user.uid),
-          fetchAgentAccessibleListings(user.uid, admin),
-        ]);
+      const [
+        ownAgencyRes,
+        ownPrivateRes,
+        agentListingsRes,
+        tenantProfRes,
+        tenantSavedRes,
+        tenantViewingsRes,
+        agencyViewingsRes,
+        tenantSearchesRes,
+        tenantAppsRes,
+        agencyAppsRes,
+      ] = await Promise.allSettled([
+        fetchOwnAgencyProfile(user.uid),
+        fetchOwnAgencyPrivateProfile(user.uid),
+        fetchAgentAccessibleListings(user.uid, admin),
+        fetchTenantProfile(user.uid),
+        fetchTenantSavedItems(user.uid),
+        fetchTenantViewingRequests(user.uid),
+        fetchAgencyViewingRequests(user.uid),
+        fetchTenantSavedSearches(user.uid),
+        fetchTenantApplications(user.uid),
+        fetchAgencyApplications(user.uid),
+      ]);
 
       const ownAgency =
         ownAgencyRes.status === 'fulfilled' ? ownAgencyRes.value : null;
@@ -250,10 +462,164 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
         mergedListings.set(p.id, p);
       }
       setCloudProperties(Array.from(mergedListings.values()));
+
+      // Merge & sync Tenant Applicant account state
+      const cloudTenantProf =
+        tenantProfRes.status === 'fulfilled' ? tenantProfRes.value : null;
+      const cloudSavedList =
+        tenantSavedRes.status === 'fulfilled' ? tenantSavedRes.value : [];
+      const cloudTenantViewings =
+        tenantViewingsRes.status === 'fulfilled' ? tenantViewingsRes.value : [];
+      const cloudAgencyViewings =
+        agencyViewingsRes.status === 'fulfilled' ? agencyViewingsRes.value : [];
+
+      const localSaved = readLocalJson<Record<string, TenantSavedItem>>(
+        TENANT_SAVED_LS_KEY,
+        {}
+      );
+      const localCompare = readLocalJson<string[]>(TENANT_COMPARE_LS_KEY, []);
+      const localProf = readLocalJson<TenantApplicantProfile>(
+        TENANT_PROFILE_LS_KEY,
+        createDefaultTenantProfile(
+          user.uid,
+          user.displayName ?? 'Applicant',
+          user.email ?? ''
+        )
+      );
+
+      const mergedSavedMap: Record<string, TenantSavedItem> = {
+        ...localSaved,
+      };
+      for (const item of cloudSavedList) {
+        mergedSavedMap[item.propertyId] = item;
+      }
+
+      const mergedSavedIds = Array.from(
+        new Set([
+          ...(cloudTenantProf?.savedPropertyIds ?? []),
+          ...Object.keys(mergedSavedMap),
+        ])
+      ).slice(0, 30);
+
+      const mergedCompareIds = Array.from(
+        new Set([
+          ...(cloudTenantProf?.comparePropertyIds ?? []),
+          ...localCompare,
+        ])
+      ).slice(0, 4);
+
+      const baseProfile =
+        cloudTenantProf ??
+        createDefaultTenantProfile(
+          user.uid,
+          user.displayName ?? localProf.displayName ?? 'Applicant',
+          user.email ?? localProf.email ?? ''
+        );
+
+      const hydratedProfile: TenantApplicantProfile = {
+        ...baseProfile,
+        uid: user.uid,
+        displayName:
+          baseProfile.displayName || user.displayName || 'Applicant',
+        email: baseProfile.email || user.email || '',
+        savedPropertyIds: mergedSavedIds,
+        comparePropertyIds: mergedCompareIds,
+      };
+
+      setTenantProfile(hydratedProfile);
+      setSavedItemsById(mergedSavedMap);
+      setCompareIds(mergedCompareIds);
+      writeLocalJson(TENANT_PROFILE_LS_KEY, hydratedProfile);
+      writeLocalJson(TENANT_SAVED_LS_KEY, mergedSavedMap);
+      writeLocalJson(TENANT_COMPARE_LS_KEY, mergedCompareIds);
+
+      // Push any guest-saved items that were not in Firestore yet
+      if (user.emailVerified) {
+        const cloudSavedIdsSet = new Set(cloudSavedList.map((i) => i.propertyId));
+        const unsyncedSaved = Object.values(localSaved).filter(
+          (item) => !cloudSavedIdsSet.has(item.propertyId)
+        );
+        if (unsyncedSaved.length > 0) {
+          void Promise.allSettled(
+            unsyncedSaved.map((item) =>
+              saveTenantPropertyInFirestore(user.uid, hydratedProfile, item, true)
+            )
+          );
+        }
+      }
+
+      const localViewings = readLocalJson<TenantViewingRequest[]>(
+        TENANT_VIEWINGS_LS_KEY,
+        []
+      );
+      const viewingById = new Map<string, TenantViewingRequest>();
+      for (const tv of [...cloudTenantViewings, ...localViewings.filter((v) => v.tenantUid === user.uid)]) {
+        viewingById.set(tv.id, tv);
+      }
+      const mergedViewings = Array.from(viewingById.values()).sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt)
+      );
+      setTenantViewings(mergedViewings);
+      setAgencyReceivedViewings(cloudAgencyViewings);
+
+      // Merge Saved Search Alerts
+      const cloudSearches =
+        tenantSearchesRes.status === 'fulfilled' ? tenantSearchesRes.value : [];
+      const localSearches = readLocalJson<TenantSavedSearch[]>(
+        TENANT_SEARCHES_LS_KEY,
+        []
+      );
+      const searchMap = new Map<string, TenantSavedSearch>();
+      for (const s of cloudSearches) {
+        searchMap.set(s.id, s);
+      }
+      const unsyncedSearches: TenantSavedSearch[] = [];
+      for (const s of localSearches) {
+        if (!searchMap.has(s.id) && (s.uid === 'guest' || s.uid === user.uid)) {
+          const promoted: TenantSavedSearch = { ...s, uid: user.uid };
+          searchMap.set(promoted.id, promoted);
+          unsyncedSearches.push(promoted);
+        }
+      }
+      const mergedSearches = Array.from(searchMap.values())
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, 20);
+      setSavedSearches(mergedSearches);
+      writeLocalJson(TENANT_SEARCHES_LS_KEY, mergedSearches);
+
+      if (user.emailVerified && unsyncedSearches.length > 0) {
+        void Promise.allSettled(
+          unsyncedSearches.map((s) =>
+            saveTenantSavedSearchInFirestore(user.uid, hydratedProfile, s, true)
+          )
+        );
+      }
+
+      // Merge Tenancy Offers / Applications
+      const cloudApps =
+        tenantAppsRes.status === 'fulfilled' ? tenantAppsRes.value : [];
+      const cloudAgencyApps =
+        agencyAppsRes.status === 'fulfilled' ? agencyAppsRes.value : [];
+      const localApps = readLocalJson<TenantApplicationOffer[]>(
+        TENANT_APPLICATIONS_LS_KEY,
+        []
+      );
+      const appMap = new Map<string, TenantApplicationOffer>();
+      for (const a of [...cloudApps, ...localApps.filter((x) => x.tenantUid === user.uid)]) {
+        appMap.set(a.id, a);
+      }
+      const mergedApps = Array.from(appMap.values()).sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt)
+      );
+      setTenantApplications(mergedApps);
+      writeLocalJson(TENANT_APPLICATIONS_LS_KEY, mergedApps);
+      setAgencyReceivedApplications(cloudAgencyApps);
     } else {
       setRegisteredAgency(null);
       setRegisteredPrivateProfile(null);
       setCloudProperties(publicListings);
+      setAgencyReceivedViewings([]);
+      setAgencyReceivedApplications([]);
     }
 
     setCloudAgencies(agencyMap);
@@ -817,6 +1183,578 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
+  const openTenantHub = (tab: TenantHubTab = 'saved') => {
+    setTenantHubTab(tab);
+    setAppArea('tenant');
+  };
+
+  const toggleSavedProperty = async (propertyId: string) => {
+    const currentlySaved = Boolean(savedItemsById[propertyId]);
+    const nowIso = new Date().toISOString();
+
+    if (currentlySaved) {
+      const nextSavedMap = { ...savedItemsById };
+      delete nextSavedMap[propertyId];
+      const nextSavedIds = Object.keys(nextSavedMap);
+      const nextCompare = compareIds.filter((id) => id !== propertyId);
+      const nextProfile: TenantApplicantProfile = {
+        ...tenantProfile,
+        savedPropertyIds: nextSavedIds,
+        comparePropertyIds: nextCompare,
+        updatedAt: nowIso,
+      };
+
+      setSavedItemsById(nextSavedMap);
+      setCompareIds(nextCompare);
+      setTenantProfile(nextProfile);
+      writeLocalJson(TENANT_SAVED_LS_KEY, nextSavedMap);
+      writeLocalJson(TENANT_COMPARE_LS_KEY, nextCompare);
+      writeLocalJson(TENANT_PROFILE_LS_KEY, nextProfile);
+
+      if (firebaseUser?.emailVerified) {
+        setTenantSyncing(true);
+        try {
+          await removeTenantSavedPropertyInFirestore(
+            firebaseUser.uid,
+            propertyId,
+            nextSavedIds,
+            nextCompare
+          );
+        } finally {
+          setTenantSyncing(false);
+        }
+      }
+      return;
+    }
+
+    if (Object.keys(savedItemsById).length >= 30) {
+      return;
+    }
+
+    const newItem: TenantSavedItem = {
+      propertyId,
+      shortlistStatus: 'Shortlisted',
+      priority: 'Shortlist',
+      personalNote: '',
+      commuteLabel: '',
+      savedAt: nowIso,
+      updatedAt: nowIso,
+    };
+    const nextSavedMap = { ...savedItemsById, [propertyId]: newItem };
+    const nextSavedIds = Object.keys(nextSavedMap);
+    const nextProfile: TenantApplicantProfile = {
+      ...tenantProfile,
+      uid: firebaseUser?.uid ?? tenantProfile.uid,
+      savedPropertyIds: nextSavedIds,
+      updatedAt: nowIso,
+    };
+
+    setSavedItemsById(nextSavedMap);
+    setTenantProfile(nextProfile);
+    writeLocalJson(TENANT_SAVED_LS_KEY, nextSavedMap);
+    writeLocalJson(TENANT_PROFILE_LS_KEY, nextProfile);
+
+    if (firebaseUser?.emailVerified) {
+      setTenantSyncing(true);
+      try {
+        await saveTenantPropertyInFirestore(
+          firebaseUser.uid,
+          nextProfile,
+          newItem,
+          true
+        );
+      } finally {
+        setTenantSyncing(false);
+      }
+    }
+  };
+
+  const toggleCompareProperty: NetworkContextValue['toggleCompareProperty'] =
+    async (propertyId) => {
+      const exists = compareIds.includes(propertyId);
+      if (!exists && compareIds.length >= 4) {
+        return {
+          ok: false,
+          reason: 'You can compare up to 4 homes side by side at once.',
+        };
+      }
+
+      const nextCompare = exists
+        ? compareIds.filter((id) => id !== propertyId)
+        : [...compareIds, propertyId];
+      const nowIso = new Date().toISOString();
+      const nextProfile: TenantApplicantProfile = {
+        ...tenantProfile,
+        uid: firebaseUser?.uid ?? tenantProfile.uid,
+        comparePropertyIds: nextCompare,
+        updatedAt: nowIso,
+      };
+
+      setCompareIds(nextCompare);
+      setTenantProfile(nextProfile);
+      writeLocalJson(TENANT_COMPARE_LS_KEY, nextCompare);
+      writeLocalJson(TENANT_PROFILE_LS_KEY, nextProfile);
+
+      if (firebaseUser?.emailVerified) {
+        setTenantSyncing(true);
+        try {
+          await upsertTenantProfileInFirestore(firebaseUser.uid, nextProfile);
+        } finally {
+          setTenantSyncing(false);
+        }
+      }
+
+      return { ok: true };
+    };
+
+  const clearCompareProperties = async () => {
+    const nextProfile: TenantApplicantProfile = {
+      ...tenantProfile,
+      comparePropertyIds: [],
+      updatedAt: new Date().toISOString(),
+    };
+    setCompareIds([]);
+    setTenantProfile(nextProfile);
+    writeLocalJson(TENANT_COMPARE_LS_KEY, []);
+    writeLocalJson(TENANT_PROFILE_LS_KEY, nextProfile);
+
+    if (firebaseUser?.emailVerified) {
+      setTenantSyncing(true);
+      try {
+        await upsertTenantProfileInFirestore(firebaseUser.uid, nextProfile);
+      } finally {
+        setTenantSyncing(false);
+      }
+    }
+  };
+
+  const updateSavedItemDetails: NetworkContextValue['updateSavedItemDetails'] =
+    async (propertyId, patch) => {
+      const existing = savedItemsById[propertyId];
+      const nowIso = new Date().toISOString();
+      const updatedItem: TenantSavedItem = {
+        propertyId,
+        shortlistStatus: patch.shortlistStatus ?? existing?.shortlistStatus ?? 'Shortlisted',
+        priority: patch.priority ?? existing?.priority ?? 'Shortlist',
+        personalNote: patch.personalNote ?? existing?.personalNote ?? '',
+        commuteLabel: patch.commuteLabel ?? existing?.commuteLabel ?? '',
+        savedAt: existing?.savedAt ?? nowIso,
+        updatedAt: nowIso,
+      };
+
+      const nextSavedMap = { ...savedItemsById, [propertyId]: updatedItem };
+      const nextSavedIds = Object.keys(nextSavedMap);
+      const nextProfile: TenantApplicantProfile = {
+        ...tenantProfile,
+        uid: firebaseUser?.uid ?? tenantProfile.uid,
+        savedPropertyIds: nextSavedIds,
+        updatedAt: nowIso,
+      };
+
+      setSavedItemsById(nextSavedMap);
+      setTenantProfile(nextProfile);
+      writeLocalJson(TENANT_SAVED_LS_KEY, nextSavedMap);
+      writeLocalJson(TENANT_PROFILE_LS_KEY, nextProfile);
+
+      if (firebaseUser?.emailVerified) {
+        setTenantSyncing(true);
+        try {
+          await saveTenantPropertyInFirestore(
+            firebaseUser.uid,
+            nextProfile,
+            updatedItem,
+            !existing
+          );
+        } finally {
+          setTenantSyncing(false);
+        }
+      }
+    };
+
+  const saveTenantProfile: NetworkContextValue['saveTenantProfile'] = async (
+    updates
+  ) => {
+    const nowIso = new Date().toISOString();
+    const nextProfile: TenantApplicantProfile = {
+      ...tenantProfile,
+      ...updates,
+      uid: firebaseUser?.uid ?? tenantProfile.uid,
+      maxBudgetPcm: Math.min(
+        MAX_ADVERTISED_RENT_PCM,
+        Math.max(300, Math.round(updates.maxBudgetPcm ?? tenantProfile.maxBudgetPcm))
+      ),
+      savedPropertyIds,
+      comparePropertyIds: compareIds,
+      updatedAt: nowIso,
+    };
+
+    setTenantProfile(nextProfile);
+    writeLocalJson(TENANT_PROFILE_LS_KEY, nextProfile);
+
+    if (firebaseUser?.emailVerified) {
+      setTenantSyncing(true);
+      try {
+        await upsertTenantProfileInFirestore(firebaseUser.uid, nextProfile);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: parseReadableError(err, 'Could not save applicant profile.'),
+        };
+      } finally {
+        setTenantSyncing(false);
+      }
+    }
+
+    return { ok: true };
+  };
+
+  const submitViewingRequests: NetworkContextValue['submitViewingRequests'] =
+    async (items) => {
+      if (items.length === 0) {
+        return { ok: false, count: 0, error: 'Select at least one property.' };
+      }
+
+      const payloadItems = items
+        .map((item) => {
+          const prop = properties.find((p) => p.id === item.propertyId);
+          if (!prop) return null;
+          return {
+            propertyId: prop.id,
+            listingAgentId: prop.listingAgentId,
+            propertyTitle: prop.title,
+            propertyAddress: prop.addressLine,
+            propertyArea: prop.area,
+            propertyPostcode: prop.postcode,
+            rentPcm: prop.rentPcm,
+            preferredDate: item.preferredDate,
+            timeSlot: item.timeSlot,
+            alternativeDate: item.alternativeDate,
+            viewingFormat: item.viewingFormat,
+            householdSummary: item.householdSummary,
+            moveInTarget: item.moveInTarget,
+            hasPets: item.hasPets,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+      if (payloadItems.length === 0) {
+        return { ok: false, count: 0, error: 'Selected homes could not be found.' };
+      }
+
+      let createdRequests: TenantViewingRequest[] = [];
+      const nowIso = new Date().toISOString();
+
+      if (firebaseUser?.emailVerified) {
+        setTenantSyncing(true);
+        try {
+          createdRequests = await createTenantViewingsInFirestore(
+            firebaseUser.uid,
+            payloadItems
+          );
+        } catch (err) {
+          setTenantSyncing(false);
+          return {
+            ok: false,
+            count: 0,
+            error: parseReadableError(err, 'Could not submit viewing request.'),
+          };
+        } finally {
+          setTenantSyncing(false);
+        }
+      } else {
+        createdRequests = payloadItems.map((item, idx) => ({
+          ...item,
+          id: `tv-local-${Date.now()}-${idx}`,
+          tenantUid: 'guest',
+          status: 'Requested',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        }));
+      }
+
+      setTenantViewings((prev) => {
+        const next = [...createdRequests, ...prev];
+        writeLocalJson(TENANT_VIEWINGS_LS_KEY, next);
+        return next;
+      });
+
+      // Mirror into Agent Viewing Calendar & update shortlist pipeline
+      createdRequests.forEach((req) => {
+        createViewing({
+          propertyId: req.propertyId,
+          visitorType: 'Direct Tenant Enquiry (Demo)',
+          visitorRef: `${req.viewingFormat} · ${tenantProfile.householdType} (${req.id.slice(-4).toUpperCase()})`,
+          date: req.preferredDate,
+          timeSlot: req.timeSlot,
+          notes: `${req.householdSummary}${req.hasPets ? ' [Pet request noted]' : ''}`,
+        });
+
+        if (savedItemsById[req.propertyId]?.shortlistStatus === 'Shortlisted') {
+          void updateSavedItemDetails(req.propertyId, {
+            shortlistStatus: 'Viewing Requested',
+          });
+        }
+      });
+
+      return { ok: true, count: createdRequests.length };
+    };
+
+  const updateTenantViewing: NetworkContextValue['updateTenantViewing'] = async (
+    viewingId,
+    patch
+  ) => {
+    const nowIso = new Date().toISOString();
+    const isLocalOnly = viewingId.startsWith('tv-local-');
+
+    if (firebaseUser?.emailVerified && !isLocalOnly) {
+      setTenantSyncing(true);
+      try {
+        await updateTenantViewingInFirestore(viewingId, patch);
+      } catch (err) {
+        setTenantSyncing(false);
+        return {
+          ok: false,
+          error: parseReadableError(err, 'Could not update viewing request.'),
+        };
+      } finally {
+        setTenantSyncing(false);
+      }
+    }
+
+    setTenantViewings((prev) => {
+      const next = prev.map((v) =>
+        v.id === viewingId ? { ...v, ...patch, updatedAt: nowIso } : v
+      );
+      writeLocalJson(TENANT_VIEWINGS_LS_KEY, next);
+      return next;
+    });
+
+    setAgencyReceivedViewings((prev) =>
+      prev.map((v) =>
+        v.id === viewingId ? { ...v, ...patch, updatedAt: nowIso } : v
+      )
+    );
+
+    return { ok: true };
+  };
+
+  const saveSearchAlert: NetworkContextValue['saveSearchAlert'] = async (input) => {
+    const nowIso = new Date().toISOString();
+    const uid = firebaseUser?.uid ?? 'guest';
+    const isNew = !input.id;
+    const id = input.id ?? `srch-${Date.now()}-${Math.floor(100 + Math.random() * 899)}`;
+    const existing = savedSearches.find((s) => s.id === id);
+
+    if (isNew && savedSearches.length >= 20) {
+      return {
+        ok: false,
+        error: 'You can keep up to 20 saved search alerts at once.',
+      };
+    }
+
+    const searchRecord: TenantSavedSearch = {
+      id,
+      uid,
+      label: input.label.trim().slice(0, 80) || 'Saved Search Alert',
+      locationQuery: input.locationQuery.trim().slice(0, 80),
+      propertyType: input.propertyType,
+      minBedrooms: input.minBedrooms,
+      maxRentPcm: Math.min(
+        MAX_ADVERTISED_RENT_PCM,
+        Math.max(300, Math.round(input.maxRentPcm || MAX_ADVERTISED_RENT_PCM))
+      ),
+      petFriendlyOnly: Boolean(input.petFriendlyOnly),
+      alertsEnabled: input.alertsEnabled !== false,
+      createdAt: existing?.createdAt ?? nowIso,
+      updatedAt: nowIso,
+    };
+
+    if (firebaseUser?.emailVerified) {
+      setTenantSyncing(true);
+      try {
+        await saveTenantSavedSearchInFirestore(
+          firebaseUser.uid,
+          tenantProfile,
+          searchRecord,
+          isNew || !existing
+        );
+      } catch (err) {
+        setTenantSyncing(false);
+        return {
+          ok: false,
+          error: parseReadableError(err, 'Could not save search alert.'),
+        };
+      } finally {
+        setTenantSyncing(false);
+      }
+    }
+
+    setSavedSearches((prev) => {
+      const filtered = prev.filter((s) => s.id !== id);
+      const next = [searchRecord, ...filtered].slice(0, 20);
+      writeLocalJson(TENANT_SEARCHES_LS_KEY, next);
+      return next;
+    });
+
+    return { ok: true, search: searchRecord };
+  };
+
+  const deleteSearchAlert: NetworkContextValue['deleteSearchAlert'] = async (
+    searchId
+  ) => {
+    setSavedSearches((prev) => {
+      const next = prev.filter((s) => s.id !== searchId);
+      writeLocalJson(TENANT_SEARCHES_LS_KEY, next);
+      return next;
+    });
+
+    if (firebaseUser?.emailVerified) {
+      setTenantSyncing(true);
+      try {
+        await deleteTenantSavedSearchInFirestore(firebaseUser.uid, searchId);
+      } finally {
+        setTenantSyncing(false);
+      }
+    }
+  };
+
+  const submitTenancyOffer: NetworkContextValue['submitTenancyOffer'] = async (
+    input
+  ) => {
+    const prop = properties.find((p) => p.id === input.propertyId);
+    if (!prop) {
+      return { ok: false, error: 'Selected property could not be found.' };
+    }
+    if (input.offerRentPcm > prop.rentPcm || input.offerRentPcm > MAX_ADVERTISED_RENT_PCM) {
+      return {
+        ok: false,
+        error: `Under the Renters’ Rights Act, offers cannot exceed the advertised asking rent (£${prop.rentPcm.toLocaleString('en-GB')} pcm).`,
+      };
+    }
+
+    const safeOffer = clampAdvertisedRentPcm(
+      Math.min(prop.rentPcm, Math.max(300, Math.round(input.offerRentPcm)))
+    );
+    const holdingDepositAmount = calculateMaxHoldingDeposit(safeOffer);
+    const securityDepositAmount = calculateMaxSecurityDeposit(
+      safeOffer,
+      prop.depositWeeks
+    ).maxAmount;
+    const nowIso = new Date().toISOString();
+
+    let createdApp: TenantApplicationOffer;
+
+    if (firebaseUser?.emailVerified) {
+      setTenantSyncing(true);
+      try {
+        createdApp = await createTenantApplicationInFirestore(firebaseUser.uid, {
+          propertyId: prop.id,
+          listingAgentId: prop.listingAgentId,
+          propertyTitle: prop.title,
+          propertyAddress: prop.addressLine,
+          propertyArea: prop.area,
+          propertyPostcode: prop.postcode,
+          askingRentPcm: prop.rentPcm,
+          offerRentPcm: safeOffer,
+          proposedMoveInDate: input.proposedMoveInDate,
+          occupantsCount: input.occupantsCount,
+          householdSummary: input.householdSummary,
+          employmentSummary: input.employmentSummary,
+          annualHouseholdIncome: input.annualHouseholdIncome,
+          hasPets: input.hasPets,
+          petDetails: input.petDetails,
+          applicantNote: input.applicantNote,
+          depositWeeks: prop.depositWeeks,
+        });
+      } catch (err) {
+        setTenantSyncing(false);
+        return {
+          ok: false,
+          error: parseReadableError(err, 'Could not submit tenancy offer.'),
+        };
+      } finally {
+        setTenantSyncing(false);
+      }
+    } else {
+      createdApp = {
+        id: `app-local-${Date.now()}-${Math.floor(100 + Math.random() * 899)}`,
+        tenantUid: 'guest',
+        propertyId: prop.id,
+        listingAgentId: prop.listingAgentId,
+        propertyTitle: prop.title,
+        propertyAddress: prop.addressLine,
+        propertyArea: prop.area,
+        propertyPostcode: prop.postcode,
+        askingRentPcm: prop.rentPcm,
+        offerRentPcm: safeOffer,
+        holdingDepositAmount,
+        securityDepositAmount,
+        proposedMoveInDate: input.proposedMoveInDate,
+        occupantsCount: input.occupantsCount,
+        householdSummary: input.householdSummary,
+        employmentSummary: input.employmentSummary,
+        annualHouseholdIncome: input.annualHouseholdIncome,
+        hasPets: input.hasPets,
+        petDetails: input.petDetails,
+        applicantNote: input.applicantNote,
+        status: 'Submitted',
+        agencyNote: '',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+    }
+
+    setTenantApplications((prev) => {
+      const next = [createdApp, ...prev];
+      writeLocalJson(TENANT_APPLICATIONS_LS_KEY, next);
+      return next;
+    });
+
+    await updateSavedItemDetails(prop.id, {
+      shortlistStatus: 'Applied',
+    });
+
+    return { ok: true, application: createdApp };
+  };
+
+  const updateTenantApplication: NetworkContextValue['updateTenantApplication'] =
+    async (applicationId, patch) => {
+      const nowIso = new Date().toISOString();
+      const isLocalOnly = applicationId.startsWith('app-local-');
+
+      if (firebaseUser?.emailVerified && !isLocalOnly) {
+        setTenantSyncing(true);
+        try {
+          await updateTenantApplicationInFirestore(applicationId, patch);
+        } catch (err) {
+          setTenantSyncing(false);
+          return {
+            ok: false,
+            error: parseReadableError(err, 'Could not update tenancy offer.'),
+          };
+        } finally {
+          setTenantSyncing(false);
+        }
+      }
+
+      setTenantApplications((prev) => {
+        const next = prev.map((a) =>
+          a.id === applicationId ? { ...a, ...patch, updatedAt: nowIso } : a
+        );
+        writeLocalJson(TENANT_APPLICATIONS_LS_KEY, next);
+        return next;
+      });
+
+      setAgencyReceivedApplications((prev) =>
+        prev.map((a) =>
+          a.id === applicationId ? { ...a, ...patch, updatedAt: nowIso } : a
+        )
+      );
+
+      return { ok: true };
+    };
+
   const resetDemoData = () => {
     setDemoAgents(INITIAL_AGENTS);
     setDemoProperties(INITIAL_PROPERTIES);
@@ -870,6 +1808,30 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({
         createViewing,
         updateViewingStatus,
         resetDemoData,
+        tenantHubTab,
+        setTenantHubTab,
+        openTenantHub,
+        tenantProfile,
+        savedItemsById,
+        savedPropertyIds,
+        compareIds,
+        tenantViewings,
+        agencyReceivedViewings,
+        tenantSyncing,
+        toggleSavedProperty,
+        toggleCompareProperty,
+        clearCompareProperties,
+        updateSavedItemDetails,
+        saveTenantProfile,
+        submitViewingRequests,
+        updateTenantViewing,
+        savedSearches,
+        saveSearchAlert,
+        deleteSearchAlert,
+        tenantApplications,
+        agencyReceivedApplications,
+        submitTenancyOffer,
+        updateTenantApplication,
       }}
     >
       {children}

@@ -55,6 +55,12 @@ service cloud.firestore {
         && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 120));
     }
 
+    function isValidSavedIdList(arr, maxItems) {
+      return arr is list
+        && arr.size() <= maxItems
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 2 && arr[0].size() <= 128));
+    }
+
     // -------------------------------------------------------------------------
     // Pillar 2: Validation Blueprints
     // -------------------------------------------------------------------------
@@ -225,6 +231,167 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidTenantProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'preferredAreas', 'maxBudgetPcm',
+          'minBedrooms', 'desiredMoveIn', 'householdType', 'occupantsCount',
+          'hasPets', 'petDetails', 'annualHouseholdIncome', 'employmentStatus',
+          'furnishingPref', 'applicantBio', 'savedPropertyIds',
+          'comparePropertyIds', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'preferredAreas', 'maxBudgetPcm',
+          'minBedrooms', 'desiredMoveIn', 'householdType', 'occupantsCount',
+          'hasPets', 'petDetails', 'annualHouseholdIncome', 'employmentStatus',
+          'furnishingPref', 'applicantBio', 'savedPropertyIds',
+          'comparePropertyIds', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidStr(data.displayName, 1, 100)
+        && isValidStr(data.email, 0, 160)
+        && isValidStr(data.preferredAreas, 0, 140)
+        && data.maxBudgetPcm is number && data.maxBudgetPcm >= 300 && data.maxBudgetPcm <= 7500
+        && data.minBedrooms is number && data.minBedrooms >= 0 && data.minBedrooms <= 10
+        && isValidStr(data.desiredMoveIn, 0, 40)
+        && data.householdType in ['Solo Professional', 'Couple', 'Sharers', 'Family', 'Student / Guarantor']
+        && data.occupantsCount is number && data.occupantsCount >= 1 && data.occupantsCount <= 12
+        && data.hasPets is bool
+        && isValidStr(data.petDetails, 0, 120)
+        && data.annualHouseholdIncome is number && data.annualHouseholdIncome >= 0 && data.annualHouseholdIncome <= 2000000
+        && data.employmentStatus in ['Employed Full-Time', 'Self-Employed', 'Relocating', 'Student', 'Other']
+        && data.furnishingPref in ['Any', 'Furnished', 'Unfurnished', 'Part-Furnished']
+        && isValidStr(data.applicantBio, 0, 400)
+        && isValidSavedIdList(data.savedPropertyIds, 30)
+        && isValidSavedIdList(data.comparePropertyIds, 4)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTenantSavedItem(data) {
+      return data.keys().hasAll([
+          'uid', 'propertyId', 'shortlistStatus', 'priority',
+          'personalNote', 'commuteLabel', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'propertyId', 'shortlistStatus', 'priority',
+          'personalNote', 'commuteLabel', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidId(data.propertyId)
+        && data.shortlistStatus in ['Shortlisted', 'Viewing Requested', 'Applied', 'Ruled Out']
+        && data.priority in ['Top Pick', 'Shortlist', 'Backup']
+        && isValidStr(data.personalNote, 0, 400)
+        && isValidStr(data.commuteLabel, 0, 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTenantSavedSearch(data) {
+      return data.keys().hasAll([
+          'id', 'uid', 'label', 'locationQuery', 'propertyType',
+          'minBedrooms', 'maxRentPcm', 'petFriendlyOnly', 'alertsEnabled',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'label', 'locationQuery', 'propertyType',
+          'minBedrooms', 'maxRentPcm', 'petFriendlyOnly', 'alertsEnabled',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.uid)
+        && isValidStr(data.label, 2, 80)
+        && isValidStr(data.locationQuery, 0, 80)
+        && data.propertyType in ['All', 'House', 'Flat', 'Apartment', 'Studio', 'Maisonette']
+        && data.minBedrooms is number && data.minBedrooms >= -1 && data.minBedrooms <= 10
+        && data.maxRentPcm is number && data.maxRentPcm >= 300 && data.maxRentPcm <= 7500
+        && data.petFriendlyOnly is bool
+        && data.alertsEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTenantViewing(data) {
+      return data.keys().hasAll([
+          'id', 'tenantUid', 'propertyId', 'listingAgentId',
+          'propertyTitle', 'propertyAddress', 'propertyArea', 'propertyPostcode',
+          'rentPcm', 'preferredDate', 'timeSlot', 'alternativeDate',
+          'viewingFormat', 'householdSummary', 'moveInTarget', 'hasPets',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'tenantUid', 'propertyId', 'listingAgentId',
+          'propertyTitle', 'propertyAddress', 'propertyArea', 'propertyPostcode',
+          'rentPcm', 'preferredDate', 'timeSlot', 'alternativeDate',
+          'viewingFormat', 'householdSummary', 'moveInTarget', 'hasPets',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.tenantUid)
+        && isValidId(data.propertyId)
+        && isValidId(data.listingAgentId)
+        && isValidStr(data.propertyTitle, 2, 140)
+        && isValidStr(data.propertyAddress, 2, 140)
+        && isValidStr(data.propertyArea, 2, 80)
+        && isValidStr(data.propertyPostcode, 2, 20)
+        && data.rentPcm is number && data.rentPcm >= 300 && data.rentPcm <= 7500
+        && isValidStr(data.preferredDate, 8, 20)
+        && isValidStr(data.timeSlot, 4, 20)
+        && isValidStr(data.alternativeDate, 0, 20)
+        && data.viewingFormat in ['In-Person', 'Live Video']
+        && isValidStr(data.householdSummary, 2, 400)
+        && isValidStr(data.moveInTarget, 0, 40)
+        && data.hasPets is bool
+        && data.status in ['Requested', 'Confirmed', 'Rescheduled', 'Cancelled', 'Completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTenantApplication(data) {
+      return data.keys().hasAll([
+          'id', 'tenantUid', 'propertyId', 'listingAgentId',
+          'propertyTitle', 'propertyAddress', 'propertyArea', 'propertyPostcode',
+          'askingRentPcm', 'offerRentPcm', 'holdingDepositAmount', 'securityDepositAmount',
+          'proposedMoveInDate', 'occupantsCount', 'householdSummary', 'employmentSummary',
+          'annualHouseholdIncome', 'hasPets', 'petDetails', 'applicantNote',
+          'status', 'agencyNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'tenantUid', 'propertyId', 'listingAgentId',
+          'propertyTitle', 'propertyAddress', 'propertyArea', 'propertyPostcode',
+          'askingRentPcm', 'offerRentPcm', 'holdingDepositAmount', 'securityDepositAmount',
+          'proposedMoveInDate', 'occupantsCount', 'householdSummary', 'employmentSummary',
+          'annualHouseholdIncome', 'hasPets', 'petDetails', 'applicantNote',
+          'status', 'agencyNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.tenantUid)
+        && isValidId(data.propertyId)
+        && isValidId(data.listingAgentId)
+        && isValidStr(data.propertyTitle, 2, 140)
+        && isValidStr(data.propertyAddress, 2, 140)
+        && isValidStr(data.propertyArea, 2, 80)
+        && isValidStr(data.propertyPostcode, 2, 20)
+        && data.askingRentPcm is number && data.askingRentPcm >= 300 && data.askingRentPcm <= 7500
+        // Renters' Rights Act: offers above advertised asking rent are strictly prohibited
+        && data.offerRentPcm is number && data.offerRentPcm >= 300 && data.offerRentPcm <= data.askingRentPcm && data.offerRentPcm <= 7500
+        // Tenant Fees Act 2019: 1-week holding deposit ceiling (max £1,731 on £7,500 pcm)
+        && data.holdingDepositAmount is number && data.holdingDepositAmount >= 0 && data.holdingDepositAmount <= 1731
+        // Tenant Fees Act 2019: 5/6-week security deposit ceiling (max £10,385 on £7,500 pcm)
+        && data.securityDepositAmount is number && data.securityDepositAmount >= 0 && data.securityDepositAmount <= 10385
+        && isValidStr(data.proposedMoveInDate, 8, 20)
+        && data.occupantsCount is number && data.occupantsCount >= 1 && data.occupantsCount <= 12
+        && isValidStr(data.householdSummary, 2, 400)
+        && isValidStr(data.employmentSummary, 2, 160)
+        && data.annualHouseholdIncome is number && data.annualHouseholdIncome >= 0 && data.annualHouseholdIncome <= 2000000
+        && data.hasPets is bool
+        && isValidStr(data.petDetails, 0, 120)
+        && isValidStr(data.applicantNote, 0, 400)
+        && data.status in ['Submitted', 'Under Review', 'Accepted for Referencing', 'Declined', 'Withdrawn']
+        && isValidStr(data.agencyNote, 0, 240)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // -------------------------------------------------------------------------
     // Collection Rules
     // -------------------------------------------------------------------------
@@ -379,6 +546,282 @@ service cloud.firestore {
           && incoming().ownerUid == get(/databases/$(database)/documents/listings/$(listingId)).data.ownerUid;
         allow delete: if isAdmin();
       }
+    }
+
+    match /tenantProfiles/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (uid == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && uid == request.auth.uid
+        && isValidTenantProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidTenantProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().uid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'email', 'preferredAreas', 'maxBudgetPcm',
+              'minBedrooms', 'desiredMoveIn', 'householdType', 'occupantsCount',
+              'hasPets', 'petDetails', 'annualHouseholdIncome', 'employmentStatus',
+              'furnishingPref', 'applicantBio', 'savedPropertyIds',
+              'comparePropertyIds', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(uid) && (isAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid));
+
+      // Master Gate Subcollection for per-property applicant notes, shortlist stage & commute memo
+      match /saved/{propertyId} {
+        allow get: if isSignedIn() && isValidId(uid) && isValidId(propertyId) && (
+          isAdmin()
+          || (
+            uid == request.auth.uid
+            && get(/databases/$(database)/documents/tenantProfiles/$(uid)).data.uid == request.auth.uid
+          )
+        );
+
+        allow list: if isSignedIn() && (
+          isAdmin()
+          || (
+            existing().uid == request.auth.uid
+            && get(/databases/$(database)/documents/tenantProfiles/$(uid)).data.uid == request.auth.uid
+          )
+        );
+
+        allow create: if isVerifiedUser()
+          && isValidId(uid)
+          && isValidId(propertyId)
+          && uid == request.auth.uid
+          && isValidTenantSavedItem(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().propertyId == propertyId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/tenantProfiles/$(uid)).data.uid == request.auth.uid;
+
+        allow update: if isVerifiedUser()
+          && isValidId(uid)
+          && isValidId(propertyId)
+          && isValidTenantSavedItem(incoming())
+          && incoming().uid == existing().uid
+          && incoming().propertyId == existing().propertyId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (
+              existing().uid == request.auth.uid
+              && get(/databases/$(database)/documents/tenantProfiles/$(uid)).data.uid == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'shortlistStatus', 'priority', 'personalNote', 'commuteLabel', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(uid) && isValidId(propertyId) && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && existing().uid == request.auth.uid
+            && get(/databases/$(database)/documents/tenantProfiles/$(uid)).data.uid == request.auth.uid
+          )
+        );
+      }
+
+      // Master Gate Subcollection for Saved Search Alerts
+      match /savedSearches/{searchId} {
+        allow get: if isSignedIn() && isValidId(uid) && isValidId(searchId) && (
+          isAdmin()
+          || (
+            uid == request.auth.uid
+            && get(/databases/$(database)/documents/tenantProfiles/$(uid)).data.uid == request.auth.uid
+          )
+        );
+
+        allow list: if isSignedIn() && (
+          isAdmin()
+          || (
+            existing().uid == request.auth.uid
+            && get(/databases/$(database)/documents/tenantProfiles/$(uid)).data.uid == request.auth.uid
+          )
+        );
+
+        allow create: if isVerifiedUser()
+          && isValidId(uid)
+          && isValidId(searchId)
+          && uid == request.auth.uid
+          && isValidTenantSavedSearch(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().id == searchId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/tenantProfiles/$(uid)).data.uid == request.auth.uid;
+
+        allow update: if isVerifiedUser()
+          && isValidId(uid)
+          && isValidId(searchId)
+          && isValidTenantSavedSearch(incoming())
+          && incoming().uid == existing().uid
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (
+              existing().uid == request.auth.uid
+              && get(/databases/$(database)/documents/tenantProfiles/$(uid)).data.uid == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'label', 'locationQuery', 'propertyType', 'minBedrooms',
+                'maxRentPcm', 'petFriendlyOnly', 'alertsEnabled', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(uid) && isValidId(searchId) && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && existing().uid == request.auth.uid
+            && get(/databases/$(database)/documents/tenantProfiles/$(uid)).data.uid == request.auth.uid
+          )
+        );
+      }
+    }
+
+    match /tenantViewings/{viewingId} {
+      allow get: if isSignedIn() && isValidId(viewingId) && (
+        existing().tenantUid == request.auth.uid
+        || existing().listingAgentId == request.auth.uid
+        || isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().tenantUid == request.auth.uid
+        || existing().listingAgentId == request.auth.uid
+        || isAdmin()
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(viewingId)
+        && isValidTenantViewing(incoming())
+        && incoming().tenantUid == request.auth.uid
+        && incoming().status == 'Requested'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(viewingId)
+        && isValidTenantViewing(incoming())
+        && incoming().tenantUid == existing().tenantUid
+        && incoming().propertyId == existing().propertyId
+        && incoming().listingAgentId == existing().listingAgentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().status != 'Cancelled'
+            && existing().status != 'Completed'
+            && (
+              (
+                existing().tenantUid == request.auth.uid
+                && incoming().status in ['Requested', 'Rescheduled', 'Cancelled']
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'preferredDate', 'timeSlot', 'alternativeDate', 'viewingFormat',
+                  'householdSummary', 'moveInTarget', 'hasPets', 'status', 'updatedAt'
+                ])
+              )
+              || (
+                existing().listingAgentId == request.auth.uid
+                && incoming().status in ['Confirmed', 'Rescheduled', 'Completed', 'Cancelled']
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'preferredDate', 'timeSlot', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(viewingId) && (
+        isAdmin()
+        || (isVerifiedUser() && existing().tenantUid == request.auth.uid)
+      );
+    }
+
+    match /tenantApplications/{applicationId} {
+      allow get: if isSignedIn() && isValidId(applicationId) && (
+        existing().tenantUid == request.auth.uid
+        || existing().listingAgentId == request.auth.uid
+        || isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().tenantUid == request.auth.uid
+        || existing().listingAgentId == request.auth.uid
+        || isAdmin()
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(applicationId)
+        && isValidTenantApplication(incoming())
+        && incoming().tenantUid == request.auth.uid
+        && incoming().status == 'Submitted'
+        && incoming().agencyNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(applicationId)
+        && isValidTenantApplication(incoming())
+        && incoming().tenantUid == existing().tenantUid
+        && incoming().propertyId == existing().propertyId
+        && incoming().listingAgentId == existing().listingAgentId
+        && incoming().askingRentPcm == existing().askingRentPcm
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().status in ['Submitted', 'Under Review']
+            && (
+              (
+                existing().tenantUid == request.auth.uid
+                && incoming().status in ['Submitted', 'Withdrawn']
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'proposedMoveInDate', 'applicantNote', 'status', 'updatedAt'
+                ])
+              )
+              || (
+                existing().listingAgentId == request.auth.uid
+                && incoming().status in ['Under Review', 'Accepted for Referencing', 'Declined']
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'agencyNote', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(applicationId) && (
+        isAdmin()
+        || (
+          isVerifiedUser()
+          && existing().tenantUid == request.auth.uid
+          && existing().status == 'Withdrawn'
+        )
+      );
     }
 
     match /admins/{adminUid} {

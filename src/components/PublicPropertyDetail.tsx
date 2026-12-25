@@ -6,15 +6,19 @@ import {
   Check,
   Compass,
   ExternalLink,
+  FileCheck2,
+  Heart,
   Lock,
   MapPin,
-  X,
+  Scale,
 } from 'lucide-react';
 import { useNetwork } from '../context/NetworkContext';
 import { PropertyListing } from '../types';
 import { PropertyImage } from './PropertyImage';
 import { PropertyFloorplanSvg } from './PropertyFloorplanSvg';
-import { AgentMonogram } from './AgentMonogram';
+import { ViewingSchedulerModal } from './ViewingSchedulerModal';
+import { TenancyOfferModal } from './TenancyOfferModal';
+import { AgencyTrustSummary } from './AgencyTrustSummary';
 import { formatBedrooms, formatCurrencyPcm } from '../utils/format';
 import {
   calculateMaxHoldingDeposit,
@@ -32,35 +36,34 @@ export const PublicPropertyDetail: React.FC<PublicPropertyDetailProps> = ({
 }) => {
   const {
     agents,
-    createViewing,
     setAppArea,
     setAgentSection,
     firebaseUser,
+    registeredAgency,
+    isAdminUser,
     signInWithGoogle,
+    savedItemsById,
+    compareIds,
+    toggleSavedProperty,
+    toggleCompareProperty,
+    openTenantHub,
   } = useNetwork();
   const listingAgent = agents[property.listingAgentId];
 
   const [mediaTab, setMediaTab] = useState<'photo' | 'floorplan'>('photo');
-  const [enquiryOpen, setEnquiryOpen] = useState(false);
-  const [enquirySubmitted, setEnquirySubmitted] = useState(false);
-  const [preferredDate, setPreferredDate] = useState('2026-12-08');
-  const [timeSlot, setTimeSlot] = useState('11:00');
-  const [applicantNote, setApplicantNote] = useState(
-    'Two working professionals seeking an assured periodic tenancy.'
-  );
+  const [schedulerOpen, setSchedulerOpen] = useState(false);
+  const [offerModalOpen, setOfferModalOpen] = useState(false);
+  const [compareMsg, setCompareMsg] = useState<string | null>(null);
 
-  const handleEnquirySubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const demoCode = `PUB-ENQ-${Math.floor(400 + Math.random() * 599)}`;
-    createViewing({
-      propertyId: property.id,
-      visitorType: 'Direct Tenant Enquiry (Demo)',
-      visitorRef: `${demoCode} (Public Portal Demo)`,
-      date: preferredDate,
-      timeSlot,
-      notes: `${applicantNote} [Demo submission — no real PII collected]`,
-    });
-    setEnquirySubmitted(true);
+  const isSaved = Boolean(savedItemsById[property.id]);
+  const isComparing = compareIds.includes(property.id);
+
+  const handleToggleCompare = async () => {
+    setCompareMsg(null);
+    const res = await toggleCompareProperty(property.id);
+    if (!res.ok && res.reason) {
+      setCompareMsg(res.reason);
+    }
   };
 
   const depositInfo = calculateMaxSecurityDeposit(
@@ -253,58 +256,89 @@ export const PublicPropertyDetail: React.FC<PublicPropertyDetailProps> = ({
               </span>
             </div>
 
-            {firebaseUser ? (
-              <div className="flex items-center gap-3">
-                <AgentMonogram
-                  agentId={property.listingAgentId}
-                  label={listingAgent?.agencyName}
-                  size="md"
-                />
-                <div className="text-sm">
-                  <p className="font-semibold text-slate-900">
-                    {listingAgent?.agencyName ?? 'Verified Network Agency'}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {listingAgent?.agentName ?? 'Principal Agent'} (
-                    {listingAgent?.code ?? 'PARTNER'}) ·{' '}
-                    {listingAgent?.accreditation ?? 'UK Regulated'}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-                  <Lock className="w-4 h-4 text-blue-700 shrink-0" />
-                  <span>Agent &amp; Agency Details Visible After Sign-In</span>
-                </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Agent names and agency profiles are hidden to public visitors
-                  and revealed only after signing in.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void signInWithGoogle()}
-                  className="text-xs font-semibold text-blue-700 hover:underline"
-                >
-                  Sign In to View Listing Agent →
-                </button>
-              </div>
-            )}
+            <AgencyTrustSummary
+              agent={listingAgent}
+              agentId={property.listingAgentId}
+              isAuthenticated={Boolean(firebaseUser)}
+              onSignIn={() => void signInWithGoogle()}
+            />
 
             <div className="space-y-2.5">
               <button
                 type="button"
-                onClick={() => {
-                  setEnquirySubmitted(false);
-                  setEnquiryOpen(true);
-                }}
+                onClick={() => setSchedulerOpen(true)}
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#163A6B] rounded-xl hover:bg-[#102B4E] transition-colors"
               >
                 <Calendar className="w-4 h-4" />
-                <span>Book Viewing (Demo)</span>
+                <span>Request In-Person or Video Viewing</span>
               </button>
 
-              {firebaseUser && (
+              <button
+                type="button"
+                onClick={() => setOfferModalOpen(true)}
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold text-[#163A6B] bg-blue-50 border border-blue-200 rounded-xl hover:bg-blue-100 transition-colors"
+              >
+                <FileCheck2 className="w-4 h-4" />
+                <span>Submit Tenancy Offer &amp; Application</span>
+              </button>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void toggleSavedProperty(property.id)}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-xl border transition-colors ${
+                    isSaved
+                      ? 'bg-rose-50 border-rose-200 text-rose-700'
+                      : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300'
+                  }`}
+                >
+                  <Heart
+                    className={`w-3.5 h-3.5 ${
+                      isSaved ? 'fill-rose-600 text-rose-600' : ''
+                    }`}
+                  />
+                  <span>{isSaved ? 'Saved' : 'Save Home'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleToggleCompare()}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-xl border transition-colors ${
+                    isComparing
+                      ? 'bg-blue-50 border-blue-300 text-[#163A6B]'
+                      : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300'
+                  }`}
+                >
+                  <Scale className="w-3.5 h-3.5" />
+                  <span>
+                    {isComparing
+                      ? `In Compare (${compareIds.length}/4)`
+                      : 'Compare'}
+                  </span>
+                </button>
+              </div>
+
+              {compareMsg && (
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  {compareMsg}
+                </p>
+              )}
+
+              {(isSaved || isComparing) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    openTenantHub(isComparing ? 'compare' : 'saved')
+                  }
+                  className="w-full px-4 py-2 text-xs font-semibold text-[#163A6B] bg-blue-50/70 border border-blue-200 rounded-xl hover:bg-blue-100 transition-colors"
+                >
+                  {isComparing
+                    ? 'Open Side-by-Side Comparison Matrix →'
+                    : 'Manage Shortlist & Notes in Applicant Hub →'}
+                </button>
+              )}
+
+              {(registeredAgency || isAdminUser) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -347,134 +381,18 @@ export const PublicPropertyDetail: React.FC<PublicPropertyDetailProps> = ({
         </aside>
       </div>
 
-      {enquiryOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md bg-white rounded-2xl border border-blue-200 shadow-xl overflow-hidden max-h-[90dvh] flex flex-col">
-            <div className="px-5 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
-              <h2 className="font-display text-xl font-semibold text-[#102B4E]">
-                Book Demo Viewing
-              </h2>
-              <button
-                type="button"
-                onClick={() => setEnquiryOpen(false)}
-                aria-label="Close modal"
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <ViewingSchedulerModal
+        open={schedulerOpen}
+        initialProperties={[property]}
+        onClose={() => setSchedulerOpen(false)}
+      />
 
-            {enquirySubmitted ? (
-              <div className="p-5 sm:p-6 space-y-4 overflow-y-auto">
-                <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-700 flex items-center justify-center">
-                  <Check className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-slate-900">
-                    Viewing Sent to{' '}
-                    {firebaseUser
-                      ? listingAgent?.agencyName ?? 'Lead Agency'
-                      : 'Appointed Lead Agency'}
-                  </h3>
-                  <p className="mt-1 text-sm text-slate-600">
-                    Added to the Agent Viewing Calendar for {preferredDate} at{' '}
-                    {timeSlot}.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEnquiryOpen(false);
-                      setAppArea('agent');
-                      setAgentSection('viewings');
-                    }}
-                    className="flex-1 px-4 py-2.5 text-xs font-semibold text-white bg-[#163A6B] rounded-lg hover:bg-[#102B4E]"
-                  >
-                    Open Agent Calendar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEnquiryOpen(false)}
-                    className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg"
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleEnquirySubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto">
-                <p className="text-xs text-slate-600 bg-blue-50/70 border border-blue-200 rounded-lg p-3">
-                  Demo only — no real names, emails, or phone numbers required.
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Date
-                    </label>
-                    <input
-                      type="date"
-                      value={preferredDate}
-                      onChange={(e) => setPreferredDate(e.target.value)}
-                      required
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Time
-                    </label>
-                    <select
-                      value={timeSlot}
-                      onChange={(e) => setTimeSlot(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                    >
-                      <option value="09:30">09:30</option>
-                      <option value="11:00">11:00</option>
-                      <option value="14:00">14:00</option>
-                      <option value="16:30">16:30</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Anonymised Household Summary
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={applicantNote}
-                    onChange={(e) => setApplicantNote(e.target.value)}
-                    required
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-                  />
-                </div>
-
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEnquiryOpen(false)}
-                    className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 text-xs font-semibold text-white bg-[#163A6B] rounded-lg hover:bg-[#102B4E]"
-                  >
-                    Request Slot
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
+      <TenancyOfferModal
+        open={offerModalOpen}
+        property={property}
+        onClose={() => setOfferModalOpen(false)}
+      />
     </div>
   );
 };
+

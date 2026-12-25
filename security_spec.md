@@ -24,3 +24,9 @@
 10. **PII Blanket Read**: Another signed-in agent trying to `get` or `list` `/agencyPrivate/{otherUid}` or `/listings/{id}/private/info`.
 11. **Immutable Owner Tampering**: Updating `/listings/{id}` to overwrite `ownerUid`, `listingAgentId`, or `adminStatus` as non-admin.
 12. **ID Poisoning**: Creating `/listings/{id}` with a 200-character or invalid-character ID (`../admin`).
+13. **Cross-Tenant Profile Read/List**: Signed-in User B attempting to `get` or `list` `/tenantProfiles/{uidA}` or `/tenantProfiles/{uidA}/saved/{propId}`.
+14. **Unbounded Saved/Compare Array Injection**: Updating `/tenantProfiles/{uid}` with `savedPropertyIds` > 30 items or `comparePropertyIds` > 4 items.
+15. **Viewing Request Hijack / Terminal Mutation**: Tenant updating `status` directly to `'Confirmed'` or `'Completed'`, mutating a `'Cancelled'` viewing, or reading another tenant's `/tenantViewings/{id}`.
+16. **Rental Bidding Above Asking Rent**: Submitting `/tenantApplications/{id}` with `offerRentPcm > askingRentPcm` or `offerRentPcm > 7500` (prohibited by England Renters' Rights Act).
+17. **Self-Approving Tenancy Offer**: Applicant creating `/tenantApplications/{id}` with `status: 'Accepted for Referencing'` or mutating `agencyNote`.
+18. **Cross-Tenant Saved Search Read**: Signed-in User B reading or creating `/tenantProfiles/{uidA}/savedSearches/{searchId}` without parent Master Gate ownership.

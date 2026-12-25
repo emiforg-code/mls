@@ -27,6 +27,46 @@ export const AdminDashboard: React.FC = () => {
 
   const agentList = Object.values(agents);
 
+  if (!firebaseUser || !isAdminUser) {
+    return (
+      <div className="max-w-xl mx-auto px-4 sm:px-6 py-16">
+        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-4 shadow-sm">
+          <div className="w-12 h-12 rounded-full bg-blue-50 text-[#163A6B] mx-auto flex items-center justify-center">
+            <Lock className="w-5 h-5" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="font-display text-2xl font-semibold text-slate-900">
+              {firebaseUser ? 'Admin Access Required' : 'Restricted Admin Area'}
+            </h1>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              {firebaseUser
+                ? `Signed in as ${firebaseUser.email}. Only verified network administrators can view this page.`
+                : 'This governance area is private and not available to the public. Sign in with an authorised administrator account to continue.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {!firebaseUser && (
+              <button
+                type="button"
+                onClick={() => void signInWithGoogle()}
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#163A6B] rounded-lg hover:bg-[#102B4E] cursor-pointer"
+              >
+                <span>Admin Sign In</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setAppArea('public')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200 cursor-pointer"
+            >
+              <span>Return to Public Lettings</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -34,8 +74,7 @@ export const AdminDashboard: React.FC = () => {
           <div className="flex items-center gap-2 text-xs font-semibold text-blue-700">
             <ShieldCheck className="w-4 h-4" />
             <span>
-              Network Governance &amp; Compliance Review
-              {isAdminUser ? ' · Admin Verified' : ''}
+              Network Governance &amp; Compliance Review · Admin Verified
             </span>
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900 mt-1">
@@ -44,15 +83,6 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start">
-          {!firebaseUser && (
-            <button
-              type="button"
-              onClick={() => void signInWithGoogle()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#163A6B] rounded-lg hover:bg-[#102B4E]"
-            >
-              <span>Admin Sign In</span>
-            </button>
-          )}
           <button
             type="button"
             onClick={resetDemoData}
@@ -146,30 +176,6 @@ export const AdminDashboard: React.FC = () => {
         </button>
       </div>
 
-      {!firebaseUser ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-4">
-          <div className="w-12 h-12 rounded-full bg-blue-50 text-blue-700 mx-auto flex items-center justify-center">
-            <Lock className="w-5 h-5" />
-          </div>
-          <div className="max-w-md mx-auto space-y-1.5">
-            <h2 className="font-display text-xl font-semibold text-slate-900">
-              Sign In to View Agencies &amp; Agent Directory
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Agent names, agency profiles, and partner introductions are
-              protected and only visible after authentication.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void signInWithGoogle()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#163A6B] rounded-lg hover:bg-[#102B4E]"
-          >
-            <span>Sign In with Google</span>
-          </button>
-        </div>
-      ) : (
-        <>
       {/* Tab 1: Agencies Review */}
       {tab === 'agents' && (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -432,8 +438,6 @@ export const AdminDashboard: React.FC = () => {
             </table>
           </div>
         </div>
-      )}
-        </>
       )}
     </div>
   );
