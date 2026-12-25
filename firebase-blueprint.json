@@ -395,6 +395,37 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "NetworkLead": {
+      "title": "NetworkLead",
+      "description": "Public letting-agent Join the Network inquiry submitted from the Christmas pop-up. Write-only for public visitors; strictly admin-only for reads, updates, and deletion.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "agencyName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "website": { "type": "string", "maxLength": 140 },
+        "shareChoice": { "type": "string", "enum": ["Yes, I would share", "Tell me more", "Not this year"] },
+        "message": { "type": "string", "maxLength": 300 },
+        "source": { "type": "string", "enum": ["christmas-popup"] },
+        "status": { "type": "string", "enum": ["New", "Contacted", "Invited", "Archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "fullName",
+        "agencyName",
+        "email",
+        "website",
+        "shareChoice",
+        "message",
+        "source",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -437,6 +468,10 @@
     "/tenantApplications/{applicationId}": {
       "schema": { "$ref": "#/entities/TenantApplicationOffer" },
       "description": "Formal tenancy applications and Renters' Rights Act compliant offers accessible strictly to the applicant, listing agency, and admins."
+    },
+    "/networkLeads/{leadId}": {
+      "schema": { "$ref": "#/entities/NetworkLead" },
+      "description": "Public Join the Network inquiries submitted via the Christmas pop-up. Create allowed publicly with strict schema guards; get/list/update/delete strictly restricted to admins."
     }
   }
 }

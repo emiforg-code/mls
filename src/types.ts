@@ -330,3 +330,23 @@ export interface TenantApplicationOffer {
   updatedAt: string;
 }
 
+export type NetworkLeadShareChoice =
+  | 'Yes, I would share'
+  | 'Tell me more'
+  | 'Not this year';
+
+export type NetworkLeadStatus = 'New' | 'Contacted' | 'Invited' | 'Archived';
+
+export interface NetworkLead {
+  id: string;
+  fullName: string;
+  agencyName: string;
+  email: string;
+  website: string;
+  shareChoice: NetworkLeadShareChoice;
+  message: string;
+  source: 'christmas-popup';
+  status: NetworkLeadStatus;
+  createdAt: string;
+  updatedAt: string;
+}

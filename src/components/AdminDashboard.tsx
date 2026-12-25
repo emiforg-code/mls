@@ -1,9 +1,28 @@
-import React, { useState } from 'react';
-import { Lock, RotateCcw, ShieldCheck } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Download,
+  ExternalLink,
+  Lock,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
 import { useNetwork } from '../context/NetworkContext';
-import { AdminAgentStatus, AdminListingStatus, AgentId } from '../types';
+import {
+  AdminAgentStatus,
+  AdminListingStatus,
+  AgentId,
+  NetworkLead,
+  NetworkLeadStatus,
+} from '../types';
 import { AgentMonogram } from './AgentMonogram';
 import { formatCurrencyPcm, formatTimestampUK } from '../utils/format';
+import {
+  deleteNetworkLead,
+  fetchNetworkLeadsForAdmin,
+  updateNetworkLeadStatus,
+} from '../services/firestoreLeads';
 
 export const AdminDashboard: React.FC = () => {
   const {
@@ -21,11 +40,99 @@ export const AdminDashboard: React.FC = () => {
     signInWithGoogle,
   } = useNetwork();
 
-  const [tab, setTab] = useState<'agents' | 'listings' | 'collaborations'>(
-    'agents'
-  );
+  const [tab, setTab] = useState<
+    'agents' | 'listings' | 'collaborations' | 'leads'
+  >('agents');
+  const [leads, setLeads] = useState<NetworkLead[]>([]);
+  const [leadsLoading, setLeadsLoading] = useState(false);
+  const [leadsError, setLeadsError] = useState<string | null>(null);
+
+  const loadLeads = useCallback(async () => {
+    if (!firebaseUser || !isAdminUser) return;
+    setLeadsLoading(true);
+    setLeadsError(null);
+    try {
+      const data = await fetchNetworkLeadsForAdmin();
+      setLeads(data);
+    } catch {
+      setLeadsError('Could not load Network Leads from Firestore.');
+    } finally {
+      setLeadsLoading(false);
+    }
+  }, [firebaseUser, isAdminUser]);
+
+  useEffect(() => {
+    if (firebaseUser && isAdminUser) {
+      void loadLeads();
+    }
+  }, [firebaseUser, isAdminUser, loadLeads]);
+
+  const handleLeadStatusChange = async (
+    leadId: string,
+    status: NetworkLeadStatus
+  ) => {
+    try {
+      await updateNetworkLeadStatus(leadId, status);
+      setLeads((prev) =>
+        prev.map((l) =>
+          l.id === leadId
+            ? { ...l, status, updatedAt: new Date().toISOString() }
+            : l
+        )
+      );
+    } catch {
+      setLeadsError('Could not update lead status.');
+    }
+  };
+
+  const handleDeleteLead = async (leadId: string) => {
+    try {
+      await deleteNetworkLead(leadId);
+      setLeads((prev) => prev.filter((l) => l.id !== leadId));
+    } catch {
+      setLeadsError('Could not delete lead.');
+    }
+  };
+
+  const handleExportLeadsCsv = () => {
+    const escapeCsv = (val: string) =>
+      `"${String(val).replace(/"/g, '""')}"`;
+    const headers = [
+      'Submitted',
+      'Status',
+      'Name',
+      'Agency',
+      'Email',
+      'Website',
+      '2027 Choice',
+      'Message',
+    ];
+    const rows = leads.map((l) =>
+      [
+        l.createdAt,
+        l.status,
+        l.fullName,
+        l.agencyName,
+        l.email,
+        l.website,
+        l.shareChoice,
+        l.message,
+      ]
+        .map(escapeCsv)
+        .join(',')
+    );
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `mols-network-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   const agentList = Object.values(agents);
+  const newLeadCount = leads.filter((l) => l.status === 'New').length;
 
   if (!firebaseUser || !isAdminUser) {
     return (
@@ -130,13 +237,19 @@ export const AdminDashboard: React.FC = () => {
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs text-slate-500">Privacy Shield</p>
+        <button
+          type="button"
+          onClick={() => setTab('leads')}
+          className="bg-white border border-slate-200 hover:border-blue-300 rounded-xl p-4 text-left transition-colors"
+        >
+          <p className="text-xs text-slate-500">Network Leads</p>
           <p className="font-mono text-2xl font-semibold text-emerald-700 tabular-nums mt-1">
-            100%
+            {leads.length}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">No PII exposed</p>
-        </div>
+          <p className="text-[11px] text-slate-500 mt-1">
+            {newLeadCount} new inquiries
+          </p>
+        </button>
       </div>
 
       {/* Section Tabs */}
@@ -173,6 +286,17 @@ export const AdminDashboard: React.FC = () => {
           }`}
         >
           Introductions ({introductions.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('leads')}
+          className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+            tab === 'leads'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Network Leads ({leads.length})
         </button>
       </div>
 
@@ -436,6 +560,152 @@ export const AdminDashboard: React.FC = () => {
                 })}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 4: Network Leads (Pop-Up Submissions) */}
+      {tab === 'leads' && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-slate-600">
+              Inquiries submitted via the Christmas pop-up form. Visible strictly to administrators.
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void loadLeads()}
+                disabled={leadsLoading}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${leadsLoading ? 'animate-spin' : ''}`}
+                />
+                <span>Refresh</span>
+              </button>
+              {leads.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleExportLeadsCsv}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#163A6B] bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export CSV</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {leadsError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+              {leadsError}
+            </div>
+          )}
+
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            {leadsLoading && leads.length === 0 ? (
+              <p className="p-8 text-center text-xs text-slate-500">
+                Loading submissions...
+              </p>
+            ) : leads.length === 0 ? (
+              <p className="p-8 text-center text-xs text-slate-500">
+                No “Join the Network” submissions yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                      <th className="py-3 px-4">Submitted</th>
+                      <th className="py-3 px-4">Contact</th>
+                      <th className="py-3 px-4">Agency &amp; Website</th>
+                      <th className="py-3 px-4">2027 Answer</th>
+                      <th className="py-3 px-4">Message</th>
+                      <th className="py-3 px-4 text-right">Status &amp; Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {leads.map((lead) => {
+                      const safeWebsite = lead.website
+                        ? /^https?:\/\//i.test(lead.website)
+                          ? lead.website
+                          : `https://${lead.website}`
+                        : '';
+                      return (
+                        <tr key={lead.id} className="hover:bg-slate-50/70 align-top">
+                          <td className="py-3.5 px-4 font-mono text-xs text-slate-500 whitespace-nowrap tabular-nums">
+                            {formatTimestampUK(lead.createdAt)}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <p className="text-xs font-semibold text-slate-900">
+                              {lead.fullName}
+                            </p>
+                            <a
+                              href={`mailto:${lead.email}`}
+                              className="text-xs text-blue-700 hover:underline"
+                            >
+                              {lead.email}
+                            </a>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <p className="text-xs font-semibold text-slate-900">
+                              {lead.agencyName}
+                            </p>
+                            {safeWebsite && (
+                              <a
+                                href={safeWebsite}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-xs text-blue-700 hover:underline mt-0.5"
+                              >
+                                <span className="truncate max-w-[180px]">
+                                  {lead.website}
+                                </span>
+                                <ExternalLink className="w-3 h-3 shrink-0" />
+                              </a>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 text-xs text-slate-700 whitespace-nowrap">
+                            {lead.shareChoice}
+                          </td>
+                          <td className="py-3.5 px-4 text-xs text-slate-600 max-w-xs">
+                            {lead.message || '—'}
+                          </td>
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-2">
+                              <select
+                                aria-label={`Status for ${lead.agencyName}`}
+                                value={lead.status}
+                                onChange={(e) =>
+                                  void handleLeadStatusChange(
+                                    lead.id,
+                                    e.target.value as NetworkLeadStatus
+                                  )
+                                }
+                                className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              >
+                                <option value="New">New</option>
+                                <option value="Contacted">Contacted</option>
+                                <option value="Invited">Invited</option>
+                                <option value="Archived">Archived</option>
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteLead(lead.id)}
+                                aria-label={`Delete lead ${lead.agencyName}`}
+                                className="p-1.5 text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}

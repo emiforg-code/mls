@@ -392,6 +392,31 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidNetworkLead(data) {
+      return data.keys().hasAll([
+          'id', 'fullName', 'agencyName', 'email', 'website',
+          'shareChoice', 'message', 'source', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'fullName', 'agencyName', 'email', 'website',
+          'shareChoice', 'message', 'source', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidStr(data.fullName, 2, 80)
+        && isValidStr(data.agencyName, 2, 100)
+        && isValidStr(data.email, 5, 120)
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isValidStr(data.website, 0, 140)
+        && data.shareChoice in ['Yes, I would share', 'Tell me more', 'Not this year']
+        && isValidStr(data.message, 0, 300)
+        && data.source in ['christmas-popup']
+        && data.status in ['New', 'Contacted', 'Invited', 'Archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // -------------------------------------------------------------------------
     // Collection Rules
     // -------------------------------------------------------------------------
@@ -822,6 +847,30 @@ service cloud.firestore {
           && existing().status == 'Withdrawn'
         )
       );
+    }
+
+    match /networkLeads/{leadId} {
+      allow get: if isAdmin() && isValidId(leadId);
+      allow list: if isAdmin();
+
+      allow create: if isValidId(leadId)
+        && isValidNetworkLead(incoming())
+        && incoming().id == leadId
+        && incoming().status == 'New'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(leadId)
+        && isValidNetworkLead(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(leadId);
     }
 
     match /admins/{adminUid} {

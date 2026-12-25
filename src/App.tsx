@@ -15,6 +15,7 @@ import { RulesCharter } from './components/RulesCharter';
 import { RegulationsView } from './components/RegulationsView';
 import { AdviceGuidesView } from './components/AdviceGuidesView';
 import { GdprBanner } from './components/GdprBanner';
+import { ChristmasGiftPopup } from './components/ChristmasGiftPopup';
 import { MlsBrandLogo } from './components/MlsBrandLogo';
 import { SeoHeadManager } from './components/SeoHeadManager';
 import { FirestoreErrorBoundary } from './components/FirestoreErrorBoundary';
@@ -26,12 +27,31 @@ const AppContent: React.FC = () => {
   const { appArea, setAppArea, openTenantHub, isAdminUser } = useNetwork();
   const { openPrivacySettings } = useConsentLocation();
   const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [christmasGiftOpen, setChristmasGiftOpen] = useState(true);
 
   useEffect(() => {
     const handleQuota = () => setQuotaExceeded(true);
     window.addEventListener('gmp-quota-exceeded', handleQuota);
     return () => window.removeEventListener('gmp-quota-exceeded', handleQuota);
   }, []);
+
+  useEffect(() => {
+    const handleOpenGift = () => setChristmasGiftOpen(true);
+    window.addEventListener('mols-open-christmas-gift', handleOpenGift);
+    return () =>
+      window.removeEventListener('mols-open-christmas-gift', handleOpenGift);
+  }, []);
+
+  useEffect(() => {
+    const hash = window.location.hash.toLowerCase();
+    if (hash === '#gift' || hash === '#christmas' || hash === '#christmas-gift') {
+      setChristmasGiftOpen(true);
+    }
+  }, []);
+
+  const handleCloseChristmasGift = () => {
+    setChristmasGiftOpen(false);
+  };
 
   useEffect(() => {
     const hash = window.location.hash.toLowerCase();
@@ -177,6 +197,13 @@ const AppContent: React.FC = () => {
             )}
             <button
               type="button"
+              onClick={() => setChristmasGiftOpen(true)}
+              className="hover:text-[#FFE699] text-[#FFE699]/95 transition-colors"
+            >
+              Christmas Gift Reel
+            </button>
+            <button
+              type="button"
               onClick={openPrivacySettings}
               className="hover:text-white transition-colors underline underline-offset-4"
             >
@@ -187,6 +214,10 @@ const AppContent: React.FC = () => {
       </footer>
 
       <GdprBanner />
+      <ChristmasGiftPopup
+        open={christmasGiftOpen}
+        onClose={handleCloseChristmasGift}
+      />
     </div>
   );
 };

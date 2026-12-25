@@ -350,10 +350,24 @@ export const AgentAuthOnboarding: React.FC<AgentAuthOnboardingProps> = ({
                 </button>
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-500 pt-1">
-                Private members-only workspace · Cooperation terms shown inside
-                after registration
-              </p>
+              <div className="flex flex-wrap items-center gap-3 pt-1 text-xs sm:text-sm text-slate-500">
+                <span>
+                  Private members-only workspace · Cooperation terms shown inside
+                  after registration
+                </span>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new CustomEvent('mols-open-christmas-gift')
+                    )
+                  }
+                  className="font-semibold text-[#1D70B8] hover:text-[#0B1F3A] underline underline-offset-4 cursor-pointer"
+                >
+                  Watch Christmas Gift Reel
+                </button>
+              </div>
             </div>
 
             {/* Right: Airy Visual Listing Card + Floating Cooperation Note (Zero Numbers/Fees) */}
